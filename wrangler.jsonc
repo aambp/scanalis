@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "scanalis.amn-conseil.fr", "custom_domain": true }],
-  "d1_databases": [{ "binding": "DB", "database_name": "scanalis", "database_id": "REMPLACER_PAR_ID", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "scanalis", "database_id": "ed4536b8-5f14-4c65-bde2-4aebc8f4f214", "migrations_dir": "migrations" }],
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
     "APP_URL": "https://scanalis.amn-conseil.fr",

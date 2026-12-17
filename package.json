@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc",
     "db:local": "wrangler d1 migrations apply scanalis --local",
-    "db:remote": "wrangler d1 migrations apply scanalis --remote"
+    "db:remote": "wrangler d1 migrations apply scanalis --remote",
+    "deploy:prod": "wrangler d1 migrations apply scanalis --remote && wrangler deploy"
   },
   "keywords": [],
   "author": "",

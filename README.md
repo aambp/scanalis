@@ -18,13 +18,13 @@ npm test
 
 ## Déployer
 ```bash
-npx wrangler d1 create scanalis        # reporter database_id dans wrangler.jsonc
+D1 `scanalis` déjà créée (ed4536b8-…, WEUR)
 npm run db:remote
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
 npx wrangler secret put TURNSTILE_SECRET   # + var TURNSTILE_SITEKEY (optionnel)
-npm run deploy
+npm run deploy:prod                    # = migrations D1 remote + deploy (commande Workers Builds)
 ```
 Webhook Stripe : `https://scanalis.amn-conseil.fr/stripe/webhook`, événement `checkout.session.completed`.
 
