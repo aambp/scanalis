@@ -1,0 +1,38 @@
+export type Env = {
+  DB: D1Database;
+  APP_URL: string;
+  MAIL_FROM: string;
+  FREE_CREDITS: string;
+  RESEND_API_KEY?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  TURNSTILE_SITEKEY?: string;
+  TURNSTILE_SECRET?: string;
+};
+
+export type User = { id: string; email: string };
+
+export const now = () => Date.now();
+export const uuid = () => crypto.randomUUID();
+
+export function randomToken(bytes = 32): string {
+  const a = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export async function sha256(s: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export const COSTS = { passive: 1, active: 5, monitor: 1 } as const;
+
+export const PACKS = [
+  { id: 'p20', credits: 20, priceCents: 900, label: '20 crédits' },
+  { id: 'p100', credits: 100, priceCents: 3900, label: '100 crédits' },
+  { id: 'p500', credits: 500, priceCents: 14900, label: '500 crédits' },
+] as const;
+
+export function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}

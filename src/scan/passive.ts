@@ -1,0 +1,141 @@
+import { doh, txtValues } from '../dns';
+import { isPrivateIp } from '../guard';
+import { analyzeCookies, analyzeDmarc, analyzeHeaders, analyzeMixedContent, analyzeSecurityTxt, analyzeSpf, certCheck } from './analyze';
+import { grade } from './grade';
+import type { Check, ScanResult } from './types';
+
+const UA = 'Scanalis/1.0 (+https://scanalis.amn-conseil.fr/bot)';
+const T = (ms: number) => AbortSignal.timeout(ms);
+
+async function assertPublic(host: string) {
+  const [a, aaaa] = await Promise.all([doh(host, 'A'), doh(host, 'AAAA')]);
+  const ips = [...a.answers, ...aaaa.answers].filter((x) => x.type === 1 || x.type === 28).map((x) => x.data);
+  if (!ips.length) throw new ScanError('Le domaine ne résout vers aucune adresse IP.');
+  if (ips.some(isPrivateIp)) throw new ScanError('Le domaine pointe vers une adresse privée ou réservée.');
+}
+
+export class ScanError extends Error {}
+
+async function fetchFollow(url: string, maxHops = 5) {
+  let cur = url;
+  for (let i = 0; i <= maxHops; i++) {
+    const host = new URL(cur).hostname;
+    await assertPublic(host);
+    const r = await fetch(cur, { redirect: 'manual', headers: { 'user-agent': UA }, signal: T(10000) });
+    const loc = r.headers.get('location');
+    if (r.status >= 300 && r.status < 400 && loc) {
+      cur = new URL(loc, cur).toString();
+      if (!cur.startsWith('http')) throw new ScanError('Redirection invalide.');
+      continue;
+    }
+    return { res: r, url: cur };
+  }
+  throw new ScanError('Trop de redirections.');
+}
+
+const parentZone = (h: string) => h.split('.').slice(-2).join('.');
+
+async function certDays(host: string): Promise<{ days: number | null; source: string }> {
+  try {
+    const r = await fetch(`https://crt.sh/?q=${encodeURIComponent(host)}&output=json&exclude=expired`, { signal: T(9000), headers: { 'user-agent': UA } });
+    if (!r.ok) return { days: null, source: '' };
+    const list = (await r.json()) as { name_value: string; not_before: string; not_after: string }[];
+    const parent = host.split('.').slice(1).join('.');
+    const match = list.filter((c) => c.name_value.split('\n').some((n) => n === host || n === `*.${parent}`));
+    if (!match.length) return { days: null, source: '' };
+    match.sort((a, b) => b.not_before.localeCompare(a.not_before));
+    const days = Math.floor((Date.parse(match[0].not_after + 'Z') - Date.now()) / 86400000);
+    return { days, source: 'dernier certificat publié dans les journaux CT' };
+  } catch {
+    return { days: null, source: '' };
+  }
+}
+
+export async function passiveScan(hostname: string): Promise<ScanResult> {
+  const t0 = Date.now();
+  await assertPublic(hostname);
+  const checks: Check[] = [];
+
+  // HTTPS + page finale
+  let finalUrl: string | undefined;
+  let headers: Headers | null = null;
+  let html = '';
+  try {
+    const { res, url } = await fetchFollow(`https://${hostname}/`);
+    finalUrl = url;
+    headers = res.headers;
+    if ((res.headers.get('content-type') ?? '').includes('html')) html = (await res.text()).slice(0, 500_000);
+    const finalHttps = url.startsWith('https://');
+    checks.push({
+      id: 'https', category: 'https', title: 'HTTPS disponible', weight: 30,
+      status: finalHttps ? 'pass' : 'fail',
+      detail: finalHttps ? `Site servi en HTTPS (${res.status}).` : 'La version HTTPS redirige vers HTTP.',
+    });
+  } catch (e) {
+    if (e instanceof ScanError) throw e;
+    checks.push({
+      id: 'https', category: 'https', title: 'HTTPS disponible', weight: 30, status: 'fail',
+      detail: 'Connexion HTTPS impossible (certificat invalide, absent ou serveur injoignable en 443).',
+      fix: 'Installer un certificat valide (Let\'s Encrypt : certbot --nginx -d ' + hostname + ').',
+    });
+  }
+
+  // Redirection HTTP -> HTTPS
+  try {
+    const r = await fetch(`http://${hostname}/`, { redirect: 'manual', headers: { 'user-agent': UA }, signal: T(8000) });
+    const loc = r.headers.get('location') ?? '';
+    const ok = r.status >= 300 && r.status < 400 && loc.startsWith('https://');
+    checks.push({
+      id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10,
+      status: ok ? 'pass' : 'fail',
+      detail: ok ? `HTTP redirige vers ${loc.slice(0, 80)}` : `HTTP ne redirige pas vers HTTPS (statut ${r.status}).`,
+      fix: ok ? undefined : '# nginx\nserver { listen 80; server_name ' + hostname + '; return 301 https://$host$request_uri; }',
+    });
+  } catch {
+    checks.push({ id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10, status: 'info', detail: 'Port 80 fermé ou injoignable (acceptable si HSTS est en place).' });
+  }
+
+  if (headers) {
+    checks.push(...analyzeHeaders(headers));
+    checks.push(analyzeCookies(headers.getSetCookie?.() ?? []));
+    if (html) checks.push(analyzeMixedContent(html));
+  }
+
+  // En parallèle : certificat, DNS, security.txt
+  const zone = parentZone(hostname);
+  const [cert, spfTxt, dmarcTxt, dnssec, caa, sec] = await Promise.all([
+    certDays(hostname),
+    doh(hostname, 'TXT').then(async (r) => {
+      const v = txtValues(r);
+      return v.some((t) => t.toLowerCase().startsWith('v=spf1')) || hostname === zone ? v : txtValues(await doh(zone, 'TXT'));
+    }).catch(() => null),
+    doh(`_dmarc.${hostname}`, 'TXT').then(async (r) => {
+      const v = txtValues(r);
+      return v.length || hostname === zone ? v : txtValues(await doh(`_dmarc.${zone}`, 'TXT'));
+    }).catch(() => null),
+    doh(hostname, 'A').then((r) => r.ad).catch(() => null),
+    doh(hostname, 'CAA').then(async (r) => (r.answers.some((a) => a.type === 257) ? true : (await doh(zone, 'CAA')).answers.some((a) => a.type === 257))).catch(() => null),
+    fetch(`https://${hostname}/.well-known/security.txt`, { headers: { 'user-agent': UA }, signal: T(8000) })
+      .then(async (r) => ({ status: r.status, body: r.status === 200 ? (await r.text()).slice(0, 5000) : '' })).catch(() => ({ status: 0, body: '' })),
+  ]);
+
+  checks.push(certCheck(cert.days, cert.source));
+  if (spfTxt) checks.push(analyzeSpf(spfTxt));
+  if (dmarcTxt) checks.push(analyzeDmarc(dmarcTxt, zone));
+  if (dnssec !== null)
+    checks.push({
+      id: 'dnssec', category: 'dns', title: 'DNSSEC', weight: 3, status: dnssec ? 'pass' : 'warn',
+      detail: dnssec ? 'Zone signée et validée.' : 'Zone non signée : réponses DNS falsifiables.',
+      fix: dnssec ? undefined : 'Activer DNSSEC chez votre registrar / hébergeur DNS (souvent un simple bouton).',
+    });
+  if (caa !== null)
+    checks.push({
+      id: 'caa', category: 'dns', title: 'CAA', weight: 2, status: caa ? 'pass' : 'warn',
+      detail: caa ? 'Autorités de certification restreintes.' : 'Toute autorité peut émettre un certificat pour ce domaine.',
+      fix: caa ? undefined : `${zone}. CAA 0 issue "letsencrypt.org"`,
+    });
+  checks.push(analyzeSecurityTxt(sec.status, sec.body));
+
+  const g = grade(checks);
+  return { hostname, finalUrl, checks, ...g, durationMs: Date.now() - t0 };
+}

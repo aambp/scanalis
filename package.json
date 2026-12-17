@@ -1,0 +1,29 @@
+{
+  "name": "scanalis",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "db:local": "wrangler d1 migrations apply scanalis --local",
+    "db:remote": "wrangler d1 migrations apply scanalis --remote"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "undici": "^8.14.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.175.0"
+  },
+  "type": "module",
+  "private": true
+}

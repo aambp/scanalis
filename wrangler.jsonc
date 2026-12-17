@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scanalis",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "scanalis.amn-conseil.fr", "custom_domain": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "scanalis", "database_id": "REMPLACER_PAR_ID", "migrations_dir": "migrations" }],
+  "triggers": { "crons": ["17 * * * *"] },
+  "vars": {
+    "APP_URL": "https://scanalis.amn-conseil.fr",
+    "MAIL_FROM": "Scanalis <no-reply@amn-conseil.fr>",
+    "FREE_CREDITS": "3"
+  }
+  // Secrets : RESEND_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, TURNSTILE_SECRET (optionnel), TURNSTILE_SITEKEY (optionnel)
+}
