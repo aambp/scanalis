@@ -11,7 +11,8 @@
   "vars": {
     "APP_URL": "https://scanalis.amn-conseil.fr",
     "MAIL_FROM": "Scanalis <no-reply@amn-conseil.fr>",
-    "FREE_CREDITS": "3"
+    "FREE_CREDITS": "3",
+    "ADMIN_EMAILS": "aam@amn-conseil.fr"
   }
   // Secrets : RESEND_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, TURNSTILE_SECRET (optionnel), TURNSTILE_SITEKEY (optionnel)
 }

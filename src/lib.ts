@@ -3,6 +3,7 @@ export type Env = {
   APP_URL: string;
   MAIL_FROM: string;
   FREE_CREDITS: string;
+  ADMIN_EMAILS?: string;
   RESEND_API_KEY?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
@@ -36,3 +37,6 @@ export const PACKS = [
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
+
+export const isAdmin = (env: Env, email?: string | null) =>
+  !!email && (env.ADMIN_EMAILS ?? '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).includes(email.toLowerCase());

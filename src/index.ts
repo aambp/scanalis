@@ -4,12 +4,13 @@ import { consumeMagicLink, currentUser, logout, requestMagicLink, verifyTurnstil
 import { balance, debitAndCreateScan, refundScan } from './credits';
 import { doh, txtValues } from './dns';
 import { normalizeHost } from './guard';
-import { COSTS, type Env, type User, now, randomToken, uuid } from './lib';
+import { COSTS, type Env, type User, isAdmin, now, randomToken, uuid } from './lib';
+import { adminRoutes } from './admin';
 import { runMonitors } from './monitor';
 import { passiveScan, ScanError } from './scan/passive';
 import type { ScanResult } from './scan/types';
 import { createCheckout, handleStripeEvent, verifyStripeSignature } from './stripe';
-import { gradeBadge, layout, LOGO, pricing, report, scanForm } from './ui';
+import { gradeBadge, landing, layout, LOGO, pricing, report, scanForm } from './ui';
 
 type App = { Bindings: Env; Variables: { user: User | null } };
 const app = new Hono<App>();
@@ -24,40 +25,32 @@ app.use('*', async (c, next) => {
   c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 });
 
-const page = async (c: any, title: string, body: any, status = 200) => {
+const page = async (c: any, title: string, body: any, status = 200, active?: string) => {
   const user = c.get('user') as User | null;
-  return c.html(layout(title, body, { user, balance: user ? await balance(c.env, user.id) : 0, sitekey: c.env.TURNSTILE_SITEKEY }), status);
+  const admin = isAdmin(c.env, user?.email);
+  return c.html(layout(title, body, { user, admin, active, balance: user && !admin ? await balance(c.env, user.id) : 0, sitekey: c.env.TURNSTILE_SITEKEY }), status);
 };
+const flash = (c: any, path: string, m: string, ok = true) => c.redirect(`${path}${path.includes('?') ? '&' : '?'}${ok ? 'ok' : 'err'}=${encodeURIComponent(m)}`, 303);
 const needUser = (c: any) => (c.get('user') ? null : c.redirect('/connexion'));
 const msg = (t: string, err = false) => html`<div class="alert ${err ? 'err' : ''}">${t}</div>`;
 
 app.get('/favicon.svg', (c) => c.body(String(LOGO).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 200, { 'content-type': 'image/svg+xml' }));
 
-app.get('/', (c) => {
-  const u = c.get('user');
-  return page(c, 'Vérifiez la sécurité de votre site', html`
-<div class="card" style="padding:36px"><h1>Votre site est-il bien protégé ?</h1>
-<p class="mut" style="font-size:17px;margin-top:0">HTTPS, certificat, en-têtes de sécurité, cookies, DNS, e-mail : une note de A à F en quelques secondes, avec les correctifs prêts à copier.</p>
-${u ? scanForm(c.env.TURNSTILE_SITEKEY) : html`<a class="btn" href="/connexion">Créer un compte — ${c.env.FREE_CREDITS} analyses offertes</a>`}</div>
-<div class="grid3"><div class="card"><h2>Passive</h2><p class="mut">Ce que voit n'importe quel visiteur : sans risque, sur tout site.</p></div>
-<div class="card"><h2>Approfondie</h2><p class="mut">TLS complet, ports, fichiers sensibles exposés. Réservée aux domaines dont vous prouvez la propriété.</p></div>
-<div class="card"><h2>Surveillance</h2><p class="mut">Contrôle quotidien ou hebdo, alerte e-mail si la note baisse ou si le certificat expire.</p></div></div>
-<h2 id="tarifs" style="margin-top:12px">Tarifs</h2>${pricing(!!u)}`);
-});
+app.get('/', (c) => page(c, 'Vérifiez la sécurité de votre site', landing(!!c.get('user'), c.env.FREE_CREDITS, c.env.TURNSTILE_SITEKEY)));
 
 // ---------- Auth ----------
-app.get('/connexion', (c) => page(c, 'Connexion', html`<div class="card" style="max-width:460px;margin:auto"><h2>Connexion / inscription</h2>
-<p class="mut">Recevez un lien de connexion par e-mail, sans mot de passe.</p>
+app.get('/connexion', (c) => c.get('user') ? c.redirect('/compte') : page(c, 'Connexion', html`<div class="card" style="max-width:460px;margin:40px auto;padding:32px"><div style="text-align:center;margin-bottom:18px">${LOGO}<h2 style="margin:10px 0 4px">${c.req.query('envoye') ? 'Consultez vos e-mails' : 'Connexion ou inscription'}</h2>
+<p class="mut" style="margin:0">${c.req.query('envoye') ? 'Cliquez sur le lien reçu (valable 15 minutes).' : `Recevez un lien de connexion par e-mail, sans mot de passe. ${c.env.FREE_CREDITS} analyses offertes à l'inscription.`}</p></div>
 <form method="post" action="/auth/request"><input type="email" name="email" placeholder="vous@exemple.fr" required>
 ${c.env.TURNSTILE_SITEKEY ? html`<div class="cf-turnstile" data-sitekey="${c.env.TURNSTILE_SITEKEY}" style="margin-top:10px"></div>` : ''}
-<button class="btn" style="margin-top:12px;width:100%">Recevoir le lien</button></form></div>`));
+<button class="btn" style="margin-top:12px;width:100%">Recevoir le lien</button></form></div>`, 200, 'connexion'));
 
 app.post('/auth/request', async (c) => {
   const f = await c.req.parseBody();
   if (!(await verifyTurnstile(c.env, f['cf-turnstile-response'] as string, c.req.header('cf-connecting-ip'))))
     return page(c, 'Connexion', msg('Vérification anti-robot échouée, réessayez.', true), 400);
   const ok = await requestMagicLink(c.env, String(f.email ?? ''));
-  return page(c, 'Connexion', ok ? msg('Si l\'adresse est valide, un lien vient de vous être envoyé. Pensez aux indésirables.') : msg('Adresse e-mail invalide.', true));
+  return ok ? flash(c, '/connexion?envoye=1', 'Lien envoyé ! Vérifiez votre boîte (et les indésirables).') : flash(c, '/connexion', 'Adresse e-mail invalide.', false);
 });
 
 app.get('/auth/verify', async (c) => {
@@ -78,7 +71,7 @@ app.get('/compte', async (c) => {
   const fmt = (t: number) => new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
   return page(c, 'Mon compte', html`
 ${c.req.query('achat') === 'ok' ? msg('Paiement reçu, vos crédits sont ajoutés dès confirmation de Stripe (quelques secondes).') : ''}
-<div class="card"><h2>Nouvelle analyse</h2>${scanForm(c.env.TURNSTILE_SITEKEY)}</div>
+<div class="card"><h2>Nouvelle analyse</h2>${scanForm(c.env.TURNSTILE_SITEKEY, isAdmin(c.env, u.email) ? 0 : COSTS.passive)}</div>
 <div class="card"><h2>Historique</h2>${scans.results.length ? html`<table><tr><th></th><th>Site</th><th>Type</th><th>Date</th><th></th></tr>
 ${scans.results.map((s) => html`<tr><td>${gradeBadge(s.grade)}</td><td>${s.hostname}</td><td>${s.kind === 'passive' ? 'Passive' : 'Approfondie'}</td><td>${fmt(s.created_at)}</td>
 <td>${s.status === 'done' ? html`<a href="/scan/${s.id}">Rapport</a>` : s.status === 'failed' ? html`<span class="mut">Échec (remboursé)</span>` : 'En cours…'}</td></tr>`)}</table>` : html`<p class="mut">Aucune analyse pour l'instant.</p>`}</div>
@@ -87,7 +80,7 @@ ${scans.results.map((s) => html`<tr><td>${gradeBadge(s.grade)}</td><td>${s.hostn
 <form method="post" action="/surveillance" class="row" style="margin-top:12px"><input type="text" name="host" placeholder="site à surveiller" required>
 <select name="frequency" style="width:170px"><option value="weekly">Hebdomadaire</option><option value="daily">Quotidienne</option></select><button class="btn">Surveiller</button></form>
 <p class="mut small">${COSTS.monitor} crédit par contrôle. Alerte e-mail si la note baisse ou si le certificat expire sous 14 jours.</p></div>
-<h2>Acheter des crédits</h2>${pricing(true)}`);
+<h2 id="credits">Acheter des crédits</h2>${pricing(true)}`, 200, 'compte');
 });
 
 app.post('/achat/:pack', async (c) => {
@@ -104,14 +97,15 @@ app.post('/scan', async (c) => {
   if (!(await verifyTurnstile(c.env, f['cf-turnstile-response'] as string, c.req.header('cf-connecting-ip'))))
     return page(c, 'Analyse', msg('Vérification anti-robot échouée.', true), 400);
   const host = normalizeHost(String(f.host ?? ''));
-  if (!host) return page(c, 'Analyse', msg('Nom de domaine invalide (ex. : mon-site.fr).', true), 400);
+  if (!host) return flash(c, '/compte', 'Nom de domaine invalide (ex. : mon-site.fr).', false);
   if (f.kind === 'active') return page(c, 'Analyse', msg('L\'analyse approfondie arrive très bientôt.', true), 400);
   const running = await c.env.DB.prepare(`SELECT COUNT(*) n FROM scans WHERE user_id=? AND status IN ('queued','running') AND created_at > ?`).bind(u.id, now() - 600_000).first<{ n: number }>();
-  if ((running?.n ?? 0) >= 5) return page(c, 'Analyse', msg('5 analyses déjà en cours, patientez un instant.', true), 429);
+  if ((running?.n ?? 0) >= 5) return flash(c, '/compte', '5 analyses déjà en cours, patientez un instant.', false);
 
   const scanId = uuid();
-  if (!(await debitAndCreateScan(c.env, { scanId, userId: u.id, hostname: host, kind: 'passive', cost: COSTS.passive })))
-    return page(c, 'Crédits insuffisants', html`${msg('Crédits insuffisants.', true)}${pricing(true)}`, 402);
+  const cost = isAdmin(c.env, u.email) ? 0 : COSTS.passive;
+  if (!(await debitAndCreateScan(c.env, { scanId, userId: u.id, hostname: host, kind: 'passive', cost })))
+    return page(c, 'Crédits insuffisants', html`${msg('Crédits insuffisants : rechargez pour continuer.', true)}${pricing(true)}`, 402);
   try {
     const res = await passiveScan(host);
     await c.env.DB.prepare(`UPDATE scans SET status='done', score=?, grade=?, result_json=?, finished_at=? WHERE id=?`)
@@ -119,7 +113,7 @@ app.post('/scan', async (c) => {
     return c.redirect(`/scan/${scanId}`, 303);
   } catch (e: any) {
     await refundScan(c.env, scanId, e?.message ?? 'erreur');
-    return page(c, 'Analyse impossible', msg(`${e instanceof ScanError ? e.message : 'Analyse impossible pour le moment.'} Votre crédit a été remboursé.`, true), 422);
+    return flash(c, '/compte', `${e instanceof ScanError ? e.message : 'Analyse impossible pour le moment.'}${cost ? ' Votre crédit a été remboursé.' : ''}`, false);
   }
 });
 
@@ -134,7 +128,7 @@ app.get('/scan/:id', async (c) => {
 app.post('/scan/:id/partage', async (c) => {
   const r = needUser(c); if (r) return r;
   await c.env.DB.prepare('UPDATE scans SET share_token=COALESCE(share_token, ?) WHERE id=? AND user_id=?').bind(randomToken(16), c.req.param('id'), c.get('user')!.id).run();
-  return c.redirect(`/scan/${c.req.param('id')}`, 303);
+  return flash(c, `/scan/${c.req.param('id')}`, 'Lien de partage créé.');
 });
 
 app.get('/r/:token', async (c) => {
@@ -154,13 +148,13 @@ app.post('/surveillance', async (c) => {
   await c.env.DB.prepare(`INSERT INTO monitors (id, user_id, hostname, frequency, next_run_at, created_at) VALUES (?,?,?,?,?,?)
     ON CONFLICT(user_id, hostname) DO UPDATE SET active=1, frequency=excluded.frequency, next_run_at=excluded.next_run_at`)
     .bind(uuid(), c.get('user')!.id, host, freq, now(), now()).run();
-  return c.redirect('/compte', 303);
+  return flash(c, '/compte', `Surveillance de ${host} activée.`);
 });
 
 app.post('/surveillance/:id/stop', async (c) => {
   const r = needUser(c); if (r) return r;
   await c.env.DB.prepare('UPDATE monitors SET active=0 WHERE id=? AND user_id=?').bind(c.req.param('id'), c.get('user')!.id).run();
-  return c.redirect('/compte', 303);
+  return flash(c, '/compte', 'Surveillance arrêtée.');
 });
 
 // ---------- Domaines (vérification de propriété) ----------
@@ -175,7 +169,7 @@ ${d.verified_at ? html`<button class="btn" disabled>Analyse approfondie (${COSTS
 <p>Ajoutez <b>l'une</b> de ces deux preuves, puis cliquez sur Vérifier :</p>
 <p class="mut small">1. Enregistrement DNS TXT</p><pre>_scanalis.${d.hostname}  TXT  "scanalis-verify=${d.verify_token}"</pre>
 <p class="mut small">2. Fichier https://${d.hostname}/.well-known/scanalis-verify.txt contenant :</p><pre>scanalis-verify=${d.verify_token}</pre>
-<form method="post" action="/domaines/${d.id}/verifier" style="margin-top:12px"><button class="btn">Vérifier</button></form>`}</div>`)}`);
+<form method="post" action="/domaines/${d.id}/verifier" style="margin-top:12px"><button class="btn">Vérifier</button></form>`}</div>`)}`, 200, 'domaines');
 });
 
 app.post('/domaines', async (c) => {
@@ -203,12 +197,14 @@ app.post('/domaines/:id/verifier', async (c) => {
   if (!d) return c.redirect('/domaines', 303);
   if (await checkOwnership(d.hostname, d.verify_token)) {
     await c.env.DB.prepare('UPDATE domains SET verified_at=? WHERE id=?').bind(now(), d.id).run();
-    return c.redirect('/domaines', 303);
+    return flash(c, '/domaines', `${d.hostname} vérifié.`);
   }
-  return page(c, 'Domaines', html`${msg('Preuve introuvable. La propagation DNS peut prendre quelques minutes.', true)}<a href="/domaines">Retour</a>`, 400);
+  return flash(c, '/domaines', 'Preuve introuvable. La propagation DNS peut prendre quelques minutes.', false);
 });
 
 // ---------- Stripe ----------
+app.route('/admin', adminRoutes(page, flash));
+
 app.post('/stripe/webhook', async (c) => {
   if (!c.env.STRIPE_WEBHOOK_SECRET) return c.text('not configured', 503);
   const payload = await c.req.text();
