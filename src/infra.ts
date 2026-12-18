@@ -1,0 +1,162 @@
+// Cartographie IP & hôtes : DNS (A/AAAA, NS, MX), sous-domaines (journaux CT), registres RIR (RDAP), ports et CVE connus (Shodan InternetDB)
+import { doh } from './dns';
+import { isPrivateIp } from './guard';
+import { type Env, type User, isAdmin, now } from './lib';
+import { isProUser } from './pro';
+import type { Check, ScanResult } from './scan/types';
+
+export const INFRA_COST = 2;
+const UA = 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)';
+const T = (ms: number) => AbortSignal.timeout(ms);
+
+export type HostRef = { name: string; type: 'A' | 'AAAA' | 'NS' | 'MX' | 'SUB' };
+export type Vuln = { id: string; cvss: number | null };
+export type IpInfo = {
+  ip: string; hosts: HostRef[]; owner: 'client' | 'fournisseur'; ptr?: string;
+  country?: string; org?: string; network?: string; ports: number[]; vulns: Vuln[]; tags: string[];
+};
+export type Infra = { ips: IpInfo[]; subdomains: string[]; generatedAt: number };
+
+const zoneOf = (h: string) => h.split('.').slice(-2).join('.');
+const RISKY: Record<number, string> = { 21: 'FTP', 23: 'Telnet', 445: 'SMB', 1433: 'SQL Server', 1521: 'Oracle', 2375: 'Docker API', 3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis', 9200: 'Elasticsearch', 11211: 'Memcached', 27017: 'MongoDB' };
+const SENSITIVE_SUB = /^(dev|test|staging|preprod|recette|old|beta|admin|backup|vpn|jenkins|gitlab|git|phpmyadmin|db|sql|intranet|internal)[.-]/i;
+
+async function resolveIps(name: string): Promise<{ ip: string; v6: boolean }[]> {
+  const [a, aaaa] = await Promise.all([doh(name, 'A').catch(() => null), doh(name, 'AAAA').catch(() => null)]);
+  return [...(a?.answers ?? []).filter((x) => x.type === 1).map((x) => ({ ip: x.data, v6: false })), ...(aaaa?.answers ?? []).filter((x) => x.type === 28).map((x) => ({ ip: x.data, v6: true }))];
+}
+
+async function subdomainsFromCT(domain: string): Promise<string[]> {
+  try {
+    const r = await fetch(`https://crt.sh/?q=%25.${encodeURIComponent(domain)}&output=json`, { signal: T(12000), headers: { 'user-agent': UA } });
+    if (!r.ok) return [];
+    const list = (await r.json()) as { name_value: string }[];
+    const set = new Set<string>();
+    for (const c of list) for (const n of c.name_value.split('\n')) { const h = n.trim().toLowerCase(); if (!h.startsWith('*') && h.endsWith('.' + domain) && h.length < 120) set.add(h); }
+    return [...set].sort().slice(0, 40);
+  } catch { return []; }
+}
+
+function reverseName(ip: string) {
+  if (!ip.includes(':')) return ip.split('.').reverse().join('.') + '.in-addr.arpa';
+  const full = ip.split('::').map((p) => p.split(':').filter(Boolean)); const miss = 8 - full.flat().length;
+  const groups = full.length === 2 ? [...full[0], ...Array(miss).fill('0'), ...full[1]] : full[0];
+  return groups.map((g) => g.padStart(4, '0')).join('').split('').reverse().join('.') + '.ip6.arpa';
+}
+
+async function rdap(ip: string): Promise<Partial<IpInfo>> {
+  try {
+    const r = await fetch(`https://rdap.org/ip/${ip}`, { signal: T(9000), headers: { accept: 'application/rdap+json', 'user-agent': UA } });
+    if (!r.ok) return {};
+    const j: any = await r.json();
+    const fn = (e: any) => e?.vcardArray?.[1]?.find((v: any) => v[0] === 'fn')?.[3];
+    const ent = (j.entities ?? []).find((e: any) => (e.roles ?? []).some((x: string) => ['registrant', 'administrative'].includes(x)));
+    return { country: j.country ?? undefined, org: fn(ent) ?? j.name ?? undefined, network: j.startAddress && j.endAddress ? `${j.startAddress} – ${j.endAddress}` : j.handle };
+  } catch { return {}; }
+}
+
+async function internetdb(ip: string): Promise<{ ports: number[]; vulns: string[]; tags: string[] }> {
+  try {
+    const r = await fetch(`https://internetdb.shodan.io/${ip}`, { signal: T(8000), headers: { 'user-agent': UA } });
+    if (!r.ok) return { ports: [], vulns: [], tags: [] };
+    const j: any = await r.json();
+    return { ports: j.ports ?? [], vulns: j.vulns ?? [], tags: j.tags ?? [] };
+  } catch { return { ports: [], vulns: [], tags: [] }; }
+}
+
+async function cvss(id: string): Promise<number | null> {
+  try {
+    const r = await fetch(`https://cvedb.shodan.io/cve/${id}`, { signal: T(6000), headers: { 'user-agent': UA } });
+    if (!r.ok) return null;
+    const j: any = await r.json();
+    return typeof j.cvss_v3 === 'number' ? j.cvss_v3 : typeof j.cvss === 'number' ? j.cvss : null;
+  } catch { return null; }
+}
+
+export const sev = (s: number | null) => (s == null ? 'info' : s >= 9 ? 'critique' : s >= 7 ? 'haute' : s >= 4 ? 'moyenne' : 'basse');
+
+export async function mapInfra(hostname: string): Promise<Infra> {
+  const zone = zoneOf(hostname);
+  const refs: { name: string; type: HostRef['type'] }[] = [];
+  const [ns, mx, subs] = await Promise.all([doh(zone, 'NS').catch(() => null), doh(zone, 'MX').catch(() => null), subdomainsFromCT(zone)]);
+  for (const n of [zone, 'www.' + zone, hostname]) refs.push({ name: n, type: 'A' });
+  for (const a of ns?.answers ?? []) if (a.type === 2) refs.push({ name: a.data.replace(/\.$/, ''), type: 'NS' });
+  for (const a of mx?.answers ?? []) if (a.type === 15) refs.push({ name: a.data.split(' ').pop()!.replace(/\.$/, ''), type: 'MX' });
+  for (const s of subs) if (s !== 'www.' + zone && s !== hostname) refs.push({ name: s, type: 'SUB' });
+
+  const uniqRefs = [...new Map(refs.map((r) => [r.type + r.name, r])).values()].slice(0, 60);
+  const byIp = new Map<string, IpInfo>();
+  await Promise.all(uniqRefs.map(async (r) => {
+    for (const { ip, v6 } of await resolveIps(r.name)) {
+      if (isPrivateIp(ip)) continue;
+      const own = r.type === 'A' || r.type === 'SUB' || r.name.endsWith('.' + zone);
+      const e = byIp.get(ip) ?? { ip, hosts: [], owner: own ? 'client' : 'fournisseur', ports: [], vulns: [], tags: [] };
+      if (own) e.owner = 'client';
+      e.hosts.push({ name: r.name, type: r.type === 'A' && v6 ? 'AAAA' : r.type });
+      byIp.set(ip, e);
+    }
+  }));
+  const ips = [...byIp.values()].slice(0, 25);
+  await Promise.all(ips.map(async (e) => {
+    const [info, db, ptr] = await Promise.all([rdap(e.ip), internetdb(e.ip), doh(reverseName(e.ip), 'PTR').then((r) => r.answers.find((a) => a.type === 12)?.data.replace(/\.$/, '')).catch(() => undefined)]);
+    Object.assign(e, info, { ptr, ports: db.ports, tags: db.tags, vulns: db.vulns.slice(0, 40).map((id) => ({ id, cvss: null })) });
+  }));
+  const allCves = [...new Set(ips.flatMap((e) => e.vulns.map((v) => v.id)))].slice(0, 40);
+  const scores = new Map(await Promise.all(allCves.map(async (id) => [id, await cvss(id)] as const)));
+  for (const e of ips) for (const v of e.vulns) v.cvss = scores.get(v.id) ?? null;
+  ips.sort((a, b) => (a.owner === b.owner ? 0 : a.owner === 'client' ? -1 : 1));
+  return { ips, subdomains: subs, generatedAt: now() };
+}
+
+export function infraChecks(inf: Infra): Check[] {
+  const own = inf.ips.filter((e) => e.owner === 'client');
+  const prov = inf.ips.filter((e) => e.owner === 'fournisseur');
+  const risky = own.flatMap((e) => e.ports.filter((p) => RISKY[p]).map((p) => `${e.ip}:${p} (${RISKY[p]})`));
+  const cves = own.flatMap((e) => e.vulns.map((v) => ({ ...v, ip: e.ip })));
+  const hi = cves.filter((v) => (v.cvss ?? 0) >= 7), mid = cves.filter((v) => (v.cvss ?? 0) >= 4 && (v.cvss ?? 0) < 7);
+  const sens = inf.subdomains.filter((s) => SENSITIVE_SUB.test(s));
+  const out: Check[] = [
+    { id: 'infra-map', category: 'infra', title: 'Surface exposée', weight: 0, status: 'info',
+      detail: `${inf.ips.length} adresse(s) IP : ${own.length} vous appartenant (site, sous-domaines), ${prov.length} chez vos fournisseurs (DNS, messagerie). ${inf.subdomains.length} sous-domaine(s) public(s) trouvé(s) dans les journaux de certificats.` },
+    { id: 'infra-ports', category: 'infra', title: 'Services sensibles exposés sur vos IP', weight: 12, status: risky.length ? 'fail' : 'pass',
+      detail: risky.length ? `Visibles depuis Internet : ${risky.slice(0, 6).join(' · ')}` : 'Aucune base de données, accès distant ou service d\'administration connu exposé sur vos adresses.',
+      fix: risky.length ? 'Fermer ces ports au pare-feu de l\'hébergeur ou les limiter à vos adresses / VPN.' : undefined },
+    { id: 'infra-cves', category: 'infra', title: 'Vulnérabilités connues sur vos IP', weight: 15, status: hi.length ? 'fail' : mid.length ? 'warn' : 'pass',
+      detail: cves.length ? `${cves.length} CVE associée(s) aux logiciels visibles sur vos adresses (${hi.length} haute(s) ou critique(s), ${mid.length} moyenne(s)) : ${cves.sort((a, b) => (b.cvss ?? 0) - (a.cvss ?? 0)).slice(0, 5).map((v) => `${v.id}${v.cvss != null ? ' (' + v.cvss + ')' : ''}`).join(', ')}. Données indicatives, basées sur les versions annoncées par les services.`
+        : 'Aucune vulnérabilité connue associée à vos adresses IP.',
+      fix: cves.length ? 'Mettre à jour les logiciels serveur concernés (ou demander à l\'hébergeur), puis relancer la cartographie.' : undefined },
+    { id: 'infra-subs', category: 'infra', title: 'Sous-domaines sensibles publics', weight: 4, status: sens.length ? 'warn' : 'pass',
+      detail: sens.length ? `Visibles publiquement : ${sens.slice(0, 8).join(', ')}. Les environnements de test ou d'administration attirent les attaquants.` : 'Aucun sous-domaine de test ou d\'administration visible dans les journaux de certificats.',
+      fix: sens.length ? 'Protéger ces environnements (authentification, filtrage IP, Cloudflare Access) ou les retirer d\'Internet.' : undefined },
+  ];
+  if (prov.some((e) => e.vulns.length)) out.push({ id: 'infra-providers', category: 'infra', title: 'Infrastructure de vos fournisseurs', weight: 0, status: 'info',
+    detail: `${prov.filter((e) => e.vulns.length).length} serveur(s) de vos fournisseurs (DNS, e-mail) ont des CVE référencées : leur correction relève du fournisseur, pas de vous.` });
+  return out;
+}
+
+/** Ajoute la cartographie au rapport (2 crédits, gratuit Pro/admin). */
+export async function runInfra(env: Env, u: User, scanId: string): Promise<{ ok: boolean; message: string }> {
+  const s = await env.DB.prepare(`SELECT hostname, result_json FROM scans WHERE id=? AND user_id=? AND status='done'`).bind(scanId, u.id).first<any>();
+  if (!s) return { ok: false, message: 'Rapport introuvable.' };
+  const r = JSON.parse(s.result_json) as ScanResult & { infra?: Infra };
+  const free = isAdmin(env, u.email) || (await isProUser(env, u));
+  if (!free) {
+    const d = await env.DB.prepare(`INSERT INTO credit_ledger (user_id, delta, reason, scan_id, note, created_at)
+      SELECT ?1, -?2, 'scan', ?3, 'Cartographie IP', ?4 WHERE (SELECT COALESCE(SUM(delta),0) FROM credit_ledger WHERE user_id=?1) >= ?2`).bind(u.id, INFRA_COST, scanId, now()).run();
+    if (!d.meta.changes) return { ok: false, message: `Crédits insuffisants (${INFRA_COST} nécessaires).` };
+  }
+  try {
+    const inf = await mapInfra(s.hostname);
+    r.infra = inf;
+    r.checks = r.checks.filter((c) => c.category !== 'infra').concat(infraChecks(inf));
+    const { grade } = await import('./scan/grade');
+    const g = grade(r.checks);
+    r.score = g.score; r.grade = g.grade;
+    await env.DB.prepare('UPDATE scans SET result_json=?, score=?, grade=? WHERE id=?').bind(JSON.stringify(r), g.score, g.grade, scanId).run();
+    return { ok: true, message: `Cartographie terminée : ${inf.ips.length} IP, ${inf.subdomains.length} sous-domaine(s).` };
+  } catch (e) {
+    console.error('infra', e);
+    if (!free) await env.DB.prepare(`INSERT INTO credit_ledger (user_id, delta, reason, note, granted_by, created_at) VALUES (?, ?, 'admin', 'Remboursement cartographie IP', 'system', ?)`).bind(u.id, INFRA_COST, now()).run();
+    return { ok: false, message: 'Cartographie impossible pour le moment. Crédits remboursés.' };
+  }
+}

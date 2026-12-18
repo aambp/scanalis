@@ -11,6 +11,7 @@ import { ndjson } from './stream';
 import { cgu, confidentialite, mentions } from './legal';
 import { DOCS, helpIndex, helpPage } from './help';
 import { runA11y } from './a11y';
+import { runInfra } from './infra';
 import { EMAIL_LOGO_PNG } from './email-logo';
 import { account, monthlyReports, proAccountCard, proRoutes } from './pro';
 import { checkOwnership } from './ownership';
@@ -187,6 +188,12 @@ app.post('/scan/:id/a11y', async (c) => {
   const r = needUser(c); if (r) return r;
   const res = await runA11y(c.env, c.get('user')!, c.req.param('id'));
   return flash(c, `/scan/${c.req.param('id')}${res.ok ? '#c-a11y' : ''}`, res.message, res.ok);
+});
+
+app.post('/scan/:id/infra', async (c) => {
+  const r = needUser(c); if (r) return r;
+  const res = await runInfra(c.env, c.get('user')!, c.req.param('id'));
+  return flash(c, `/scan/${c.req.param('id')}${res.ok ? '#infra' : ''}`, res.message, res.ok);
 });
 
 app.post('/scan/:id/partage', async (c) => {

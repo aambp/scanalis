@@ -1,5 +1,5 @@
 export type Status = 'pass' | 'warn' | 'fail' | 'info';
-export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy' | 'tls' | 'ports' | 'files' | 'vulns' | 'a11y';
+export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy' | 'tls' | 'ports' | 'files' | 'vulns' | 'a11y' | 'infra';
 
 export type Check = {
   id: string;
@@ -20,6 +20,7 @@ export type ScanResult = {
   durationMs: number;
   tech?: { name: string; version?: string }[];
   deep?: boolean;
+  infra?: import('../infra').Infra;
 };
 
 export const CATEGORY_LABEL: Record<Category, string> = {
@@ -35,4 +36,5 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   files: 'Fichiers sensibles',
   vulns: 'Vulnérabilités connues',
   a11y: 'Accessibilité (WCAG / RGAA)',
+  infra: 'Infrastructure IP & hôtes',
 };

@@ -4,6 +4,7 @@ import { CATEGORY_LABEL, type Category, type Check, type ScanResult } from './sc
 import { PACKS, COSTS } from './lib';
 import { aiButton } from './pro';
 import { docFor } from './help';
+import { type Infra, sev } from './infra';
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString> | string;
 
@@ -154,6 +155,8 @@ footer{color:var(--mut);font-size:13px;padding:28px 0;border-top:1px solid var(-
 .aibox p{margin:0 0 8px;color:var(--txt)}.aibox h4{margin:10px 0 4px;font-size:14px;color:var(--a)}.aibox ol,.aibox ul{margin:0 0 8px;padding-left:20px}.aibox pre{margin:6px 0 10px}
 .ai-btn{color:var(--a)!important}.brandbar{border-top:3px solid var(--bc);padding:14px 20px}
 .row>.ai-out{flex-basis:100%}
+.ipc{font-weight:700;color:var(--a2)}.hchip{display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:8px;background:var(--tabs);border:1px solid var(--line);font-size:12px;white-space:nowrap}.hchip b{color:var(--a);font:700 10px var(--mono);margin-left:4px}
+table.infra td{vertical-align:top}.kc b{color:var(--bad)}.kh b{color:#ff8a3d}.km b{color:var(--warn)}.kl b{color:var(--ok)}
 .cover{display:none}
 @media print{html,body{background:#fff!important;color:#14203b}body:before{display:none}header,footer,.noprint,#ov{display:none!important}
 .card{background:#fff;box-shadow:none;border:1px solid #dde3ee;animation:none;break-inside:avoid;backdrop-filter:none}main{animation:none}.mut,.chk .body p{color:#555}pre{background:#f3f5f9;color:#14203b}
@@ -264,7 +267,7 @@ ${feat(ICON.share, 'Rapport partageable', 'Lien public et export PDF pour votre 
 ${pricing(loggedIn)}`;
 }
 
-const ORDER: Category[] = ['vulns', 'files', 'ports', 'tls', 'https', 'headers', 'cookies', 'cms', 'privacy', 'dns', 'exposure', 'a11y'];
+const ORDER: Category[] = ['infra', 'vulns', 'files', 'ports', 'tls', 'https', 'headers', 'cookies', 'cms', 'privacy', 'dns', 'exposure', 'a11y'];
 const ST = { pass: 'Conforme', warn: 'À améliorer', fail: 'Critique', info: 'Info' } as const;
 const GCOL: Record<string, string> = { A: '#1f9d6b', B: '#5f9e2f', C: '#c9a21a', D: '#e07a1f', E: '#d6453d', F: '#8e1f28' };
 
@@ -291,12 +294,34 @@ export function report(r: ScanResult, meta: { date: number; shareUrl?: string; o
 ${meta.owner ? html`<div class="noprint" style="display:flex;flex-direction:column;gap:8px;min-width:200px">
 <button class="btn sec" onclick="print()">Exporter en PDF</button>
 ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writeText('${meta.shareUrl}');toast('Lien de partage copié')">${ICON.share} Copier le lien</button>` : html`<form method="post" action="/scan/${meta.scanId}/partage"><button class="btn sec" style="width:100%">${ICON.share} Créer un lien de partage</button></form>`}
+${r.infra ? '' : html`<form method="post" action="/scan/${meta.scanId}/infra" data-wait><button class="btn sec" style="width:100%">Cartographie IP &amp; hôtes</button></form>`}
 ${r.checks.some((c) => c.category === 'a11y') ? '' : html`<form method="post" action="/scan/${meta.scanId}/a11y" data-wait><button class="btn sec" style="width:100%">Audit accessibilité RGAA</button></form>`}
 <form method="post" action="/badge"><input type="hidden" name="host" value="${r.hostname}"><button class="btn sec" style="width:100%">Badge pour mon site</button></form>
 <form method="post" action="/scan" data-scan><input type="hidden" name="host" value="${r.hostname}"><input type="hidden" name="kind" value="passive"><button class="btn" style="width:100%">Relancer</button></form>
 </div>` : ''}</div>
 <div class="cats">${ORDER.filter((cat) => byCat(cat).length).map((cat) => { const p = catPct(cat); return html`<a class="cat ${p >= 80 ? 'good' : p >= 50 ? 'mid' : 'low'}" href="#c-${cat}"><div class="ct"><span>${CATEGORY_LABEL[cat]}</span><b>${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div></a>`; })}</div></div>
+${r.infra ? infraTable(r.infra) : ''}
 ${ORDER.filter((cat) => byCat(cat).length).map((cat) => html`<div class="card" id="c-${cat}"><div class="k">${byCat(cat).filter((c) => c.status === 'fail').length} critique(s) · ${byCat(cat).length} contrôle(s)</div><h2 style="margin-top:4px">${CATEGORY_LABEL[cat]}</h2>${byCat(cat).map((c) => checkHtml(c, meta.owner ? meta.scanId : null))}</div>`)}`;
+}
+
+const flag = (cc?: string) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🌐');
+const SEVC: Record<string, string> = { critique: 'fail', haute: 'fail', moyenne: 'warn', basse: 'info', info: 'info' };
+function infraTable(inf: Infra) {
+  const all = inf.ips.flatMap((e) => e.vulns);
+  const cnt = (k: string) => all.filter((v) => sev(v.cvss) === k).length;
+  const acc = Math.round(all.reduce((a, v) => a + (v.cvss ?? 0), 0) * 10) / 10;
+  const k = (v: any, l: string, cls = '') => html`<div class="card kpi ${cls}" style="margin:0;padding:16px"><b>${v}</b><span>${l}</span></div>`;
+  return html`<div class="card" id="infra"><div class="k">Cartographie</div><h2 style="margin-top:4px">IP et hôtes associés au domaine</h2>
+<div class="grid4" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:18px">${k(inf.ips.length, 'adresses IP')}${k(inf.ips.reduce((a, e) => a + e.hosts.length, 0), 'hôtes')}${k(inf.subdomains.length, 'sous-domaines')}
+${k(cnt('critique'), 'CVE critiques', 'kc')}${k(cnt('haute'), 'CVE hautes', 'kh')}${k(cnt('moyenne'), 'CVE moyennes', 'km')}${k(cnt('basse'), 'CVE basses', 'kl')}${k(acc, 'CVSS cumulé')}</div>
+<div class="tbl"><table class="infra"><tr><th>IP / réseau</th><th>Hôtes (type)</th><th>Pays</th><th>Organisation</th><th>Ports</th><th>CVE</th><th>Responsable</th></tr>
+${inf.ips.map((e) => { const c = (x: string) => e.vulns.filter((v) => sev(v.cvss) === x).length; return html`<tr><td><code class="ipc">${e.ip}</code>${e.network ? html`<div class="mut small">${e.network}</div>` : ''}${e.ptr ? html`<div class="mut small">↩ ${e.ptr}</div>` : ''}</td>
+<td>${e.hosts.slice(0, 3).map((h) => html`<span class="hchip">${h.name} <b>${h.type === 'SUB' ? 'sous-dom.' : h.type}</b></span>`)}${e.hosts.length > 3 ? html`<span class="mut small">+${e.hosts.length - 3}</span>` : ''}</td>
+<td style="font-size:20px" title="${e.country ?? ''}">${flag(e.country)}</td><td class="small">${e.org ?? '—'}</td>
+<td class="small">${e.ports.length ? e.ports.slice(0, 8).join(', ') : html`<span class="mut">—</span>`}</td>
+<td style="white-space:nowrap">${e.vulns.length ? ['critique', 'haute', 'moyenne', 'basse'].filter((x) => c(x)).map((x) => html`<span class="st ${SEVC[x]}" style="min-width:0;margin-right:4px" title="${x}">${c(x)} ${x.slice(0, 4)}.</span>`) : html`<span class="st pass" style="min-width:0">0</span>`}</td>
+<td>${e.owner === 'client' ? html`<span class="st warn" style="min-width:0">Vous</span>` : html`<span class="st info" style="min-width:0">Fournisseur</span>`}</td></tr>`; })}</table></div>
+<p class="mut small" style="margin-top:12px">Sources : DNS publics, journaux Certificate Transparency, registres RIR (RDAP), Shodan InternetDB. Les CVE sont déduites des versions annoncées par les services et peuvent inclure des faux positifs.</p></div>`;
 }
 
 const rank = (c: Check) => ({ fail: 0, warn: 1, info: 2, pass: 3 })[c.status];
