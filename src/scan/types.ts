@@ -1,5 +1,5 @@
 export type Status = 'pass' | 'warn' | 'fail' | 'info';
-export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy' | 'tls' | 'ports' | 'files' | 'vulns';
+export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy' | 'tls' | 'ports' | 'files' | 'vulns' | 'a11y';
 
 export type Check = {
   id: string;
@@ -34,4 +34,5 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   ports: 'Ports exposés',
   files: 'Fichiers sensibles',
   vulns: 'Vulnérabilités connues',
+  a11y: 'Accessibilité (WCAG / RGAA)',
 };

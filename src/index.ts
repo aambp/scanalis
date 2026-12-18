@@ -9,6 +9,8 @@ import { adminRoutes } from './admin';
 import { runActiveScan, runUserScan } from './runscan';
 import { ndjson } from './stream';
 import { cgu, confidentialite, mentions } from './legal';
+import { DOCS, helpIndex, helpPage } from './help';
+import { runA11y } from './a11y';
 import { account, monthlyReports, proAccountCard, proRoutes } from './pro';
 import { checkOwnership } from './ownership';
 import { engineCallback, reapStaleEngineScans } from './engine';
@@ -171,6 +173,12 @@ app.get('/scan/:id', async (c) => {
   return page(c, `Rapport ${s.hostname}`, html`${report(res, { date: s.created_at, owner: true, scanId: s.id, brand, shareUrl: s.share_token ? `${c.env.APP_URL}/r/${s.share_token}` : undefined })}${hist}`);
 });
 
+app.post('/scan/:id/a11y', async (c) => {
+  const r = needUser(c); if (r) return r;
+  const res = await runA11y(c.env, c.get('user')!, c.req.param('id'));
+  return flash(c, `/scan/${c.req.param('id')}${res.ok ? '#c-a11y' : ''}`, res.message, res.ok);
+});
+
 app.post('/scan/:id/partage', async (c) => {
   const r = needUser(c); if (r) return r;
   await c.env.DB.prepare('UPDATE scans SET share_token=COALESCE(share_token, ?) WHERE id=? AND user_id=?').bind(randomToken(16), c.req.param('id'), c.get('user')!.id).run();
@@ -270,6 +278,10 @@ app.get('/bot', (c) => page(c, 'Notre robot', html`<div class="card"><h2>Scanali
 <p>Contact abus : <a href="mailto:aam@amn-conseil.fr">aam@amn-conseil.fr</a></p></div>`));
 
 app.get('/cgu', (c) => page(c, 'CGU / CGV', cgu));
+app.get('/aide', (c) => page(c, 'Centre d\'aide sécurité web', helpIndex));
+app.get('/aide/:slug', (c) => { const d = DOCS.find((x) => x.slug === c.req.param('slug')); return d ? page(c, d.title, helpPage(d)) : c.notFound(); });
+app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nDisallow: /compte\nDisallow: /admin\nDisallow: /scan/\nDisallow: /r/\nSitemap: ${c.env.APP_URL}/sitemap.xml\n`));
+app.get('/sitemap.xml', (c) => c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', '/aide', '/api', '/cgu', '/mentions-legales', '/confidentialite', ...DOCS.map((d) => '/aide/' + d.slug)].map((p) => `<url><loc>${c.env.APP_URL}${p}</loc></url>`).join('')}</urlset>`, 200, { 'content-type': 'application/xml' }));
 app.get('/mentions-legales', (c) => page(c, 'Mentions légales', mentions));
 app.get('/confidentialite', (c) => page(c, 'Confidentialité', confidentialite));
 

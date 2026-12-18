@@ -11,6 +11,7 @@
   "durable_objects": { "bindings": [{ "class_name": "Engine", "name": "ENGINE" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Engine"] }],
   "ai": { "binding": "AI" },
+  "browser": { "binding": "BROWSER" },
   "observability": { "enabled": true },
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {

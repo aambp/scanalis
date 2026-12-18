@@ -138,6 +138,9 @@ export async function passiveScan(hostname: string, log: Log = noop): Promise<Sc
   const zone = parentZone(hostname);
   log('CT', `journaux Certificate Transparency (crt.sh) pour ${hostname}`, 'dim');
   log('DNS', `TXT ${zone} (SPF) · TXT _dmarc.${zone} · CAA · validation DNSSEC`, 'dim');
+  const breachesP = fetch(`https://haveibeenpwned.com/api/v3/breaches?domain=${encodeURIComponent(zone)}`, { headers: { 'user-agent': UA }, signal: T(8000) })
+    .then(async (r) => (r.ok ? ((await r.json()) as { Title: string; BreachDate: string; PwnCount: number; DataClasses: string[] }[]) : null)).catch(() => null);
+  log('LEAK', `base Have I Been Pwned : fuites connues pour ${zone}`, 'dim');
   const [cert, spfTxt, dmarcTxt, dnssec, caa, sec] = await Promise.all([
     certDays(hostname),
     doh(hostname, 'TXT').then(async (r) => {
@@ -170,6 +173,17 @@ export async function passiveScan(hostname: string, log: Log = noop): Promise<Sc
       fix: caa ? undefined : `${zone}. CAA 0 issue "letsencrypt.org"`,
     });
   checks.push(analyzeSecurityTxt(sec.status, sec.body));
+  const breaches = await breachesP;
+  if (breaches) {
+    const recent = breaches.filter((b) => Date.parse(b.BreachDate) > Date.now() - 3 * 365 * 86400_000);
+    checks.push({
+      id: 'breaches', category: 'exposure', title: 'Fuites de données connues', weight: 6,
+      status: !breaches.length ? 'pass' : recent.length ? 'fail' : 'warn',
+      detail: !breaches.length ? 'Aucune fuite de données connue pour ce domaine dans la base Have I Been Pwned.'
+        : `${breaches.length} fuite(s) référencée(s) : ${breaches.slice(0, 3).map((b) => `${b.Title} (${b.BreachDate.slice(0, 7)}, ${b.PwnCount.toLocaleString('fr-FR')} comptes : ${b.DataClasses.slice(0, 3).join(', ')})`).join(' · ')}`,
+      fix: breaches.length ? 'Forcer la réinitialisation des mots de passe concernés, activer la double authentification et vérifier que la faille d\'origine est corrigée. Obligation de notification CNIL sous 72 h si la fuite est récente et non déclarée.' : undefined,
+    });
+  }
 
   const TAG: Record<string, string> = { https: 'TLS', headers: 'HEAD', cookies: 'COOKIE', dns: 'DNS', exposure: 'EXPOSE', cms: 'CMS', privacy: 'RGPD' };
   if (tech.length) log('FINGERPRINT', tech.map((t) => t.name + (t.version ? ' ' + t.version : '')).join(' · '), 'warn');

@@ -9,6 +9,7 @@ export type Env = {
   MAIL_FROM_ADDR?: string;
   ENGINE?: DurableObjectNamespace;
   AI?: unknown;
+  BROWSER?: unknown;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   TURNSTILE_SITEKEY?: string;

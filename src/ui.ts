@@ -3,6 +3,7 @@ import type { HtmlEscapedString } from 'hono/utils/html';
 import { CATEGORY_LABEL, type Category, type Check, type ScanResult } from './scan/types';
 import { PACKS, COSTS } from './lib';
 import { aiButton } from './pro';
+import { docFor } from './help';
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString> | string;
 
@@ -152,6 +153,7 @@ footer{color:var(--mut);font-size:13px;padding:28px 0;border-top:1px solid var(-
 .ai-out{margin-top:10px}.ai-out .aibox{border:1px solid var(--line2);background:linear-gradient(135deg,rgba(42,212,192,.07),rgba(42,159,214,.05));border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.65}
 .aibox p{margin:0 0 8px;color:var(--txt)}.aibox h4{margin:10px 0 4px;font-size:14px;color:var(--a)}.aibox ol,.aibox ul{margin:0 0 8px;padding-left:20px}.aibox pre{margin:6px 0 10px}
 .ai-btn{color:var(--a)!important}.brandbar{border-top:3px solid var(--bc);padding:14px 20px}
+.row>.ai-out{flex-basis:100%}
 .cover{display:none}
 @media print{html,body{background:#fff!important;color:#14203b}body:before{display:none}header,footer,.noprint,#ov{display:none!important}
 .card{background:#fff;box-shadow:none;border:1px solid #dde3ee;animation:none;break-inside:avoid;backdrop-filter:none}main{animation:none}.mut,.chk .body p{color:#555}pre{background:#f3f5f9;color:#14203b}
@@ -262,7 +264,7 @@ ${feat(ICON.share, 'Rapport partageable', 'Lien public et export PDF pour votre 
 ${pricing(loggedIn)}`;
 }
 
-const ORDER: Category[] = ['vulns', 'files', 'ports', 'tls', 'https', 'headers', 'cookies', 'cms', 'privacy', 'dns', 'exposure'];
+const ORDER: Category[] = ['vulns', 'files', 'ports', 'tls', 'https', 'headers', 'cookies', 'cms', 'privacy', 'dns', 'exposure', 'a11y'];
 const ST = { pass: 'Conforme', warn: 'À améliorer', fail: 'Critique', info: 'Info' } as const;
 const GCOL: Record<string, string> = { A: '#1f9d6b', B: '#5f9e2f', C: '#c9a21a', D: '#e07a1f', E: '#d6453d', F: '#8e1f28' };
 
@@ -275,7 +277,7 @@ export type Brand = { name?: string | null; color?: string | null; logo?: string
 export function report(r: ScanResult, meta: { date: number; shareUrl?: string; owner: boolean; scanId: string; brand?: Brand }) {
   const b = meta.brand ?? {};
   const counts = { fail: 0, warn: 0, pass: 0 };
-  r.checks.forEach((c) => c.status in counts && counts[c.status as keyof typeof counts]++);
+  r.checks.forEach((c) => c.category !== 'a11y' && c.status in counts && counts[c.status as keyof typeof counts]++);
   const byCat = (cat: Category) => r.checks.filter((c) => c.category === cat).sort((a, b) => rank(a) - rank(b));
   const catPct = (cat: Category) => { const cs = byCat(cat).filter((c) => c.status !== 'info'); return cs.length ? Math.round((cs.filter((c) => c.status === 'pass').length / cs.length) * 100) : 100; };
   return html`${b.name || b.logo ? html`<div class="card brandbar" style="--bc:${b.color ?? '#2ad4c0'}"><div class="row">${b.logo ? html`<img src="${b.logo}" alt="" style="height:36px;max-width:160px;object-fit:contain">` : ''}<b>${b.name ?? ''}</b><span class="sp"></span><span class="mut small">Audit réalisé avec Scanalis</span></div></div>` : ''}
@@ -289,6 +291,7 @@ export function report(r: ScanResult, meta: { date: number; shareUrl?: string; o
 ${meta.owner ? html`<div class="noprint" style="display:flex;flex-direction:column;gap:8px;min-width:200px">
 <button class="btn sec" onclick="print()">Exporter en PDF</button>
 ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writeText('${meta.shareUrl}');toast('Lien de partage copié')">${ICON.share} Copier le lien</button>` : html`<form method="post" action="/scan/${meta.scanId}/partage"><button class="btn sec" style="width:100%">${ICON.share} Créer un lien de partage</button></form>`}
+${r.checks.some((c) => c.category === 'a11y') ? '' : html`<form method="post" action="/scan/${meta.scanId}/a11y" data-wait><button class="btn sec" style="width:100%">Audit accessibilité RGAA</button></form>`}
 <form method="post" action="/badge"><input type="hidden" name="host" value="${r.hostname}"><button class="btn sec" style="width:100%">Badge pour mon site</button></form>
 <form method="post" action="/scan" data-scan><input type="hidden" name="host" value="${r.hostname}"><input type="hidden" name="kind" value="passive"><button class="btn" style="width:100%">Relancer</button></form>
 </div>` : ''}</div>
@@ -300,7 +303,7 @@ const rank = (c: Check) => ({ fail: 0, warn: 1, info: 2, pass: 3 })[c.status];
 
 function checkHtml(c: Check, scanId: string | null = null) {
   return html`<details class="chk ${c.status}" ${c.status === 'fail' ? 'open' : ''}><summary><span class="st ${c.status}">${ST[c.status]}</span><b>${c.title}</b></summary>
-<div class="body"><p>${c.detail}</p>${c.fix ? html`<pre>${c.fix}</pre>` : ''}${scanId && (c.status === 'fail' || c.status === 'warn') ? html`<div class="noprint" style="margin-top:12px">${aiButton(scanId, c.id)}</div>` : ''}</div></details>`;
+<div class="body"><p>${c.detail}</p>${c.fix ? html`<pre>${c.fix}</pre>` : ''}${(c.status === 'fail' || c.status === 'warn') && (scanId || docFor(c.id)) ? html`<div class="noprint row" style="margin-top:12px">${scanId ? aiButton(scanId, c.id) : ''}${docFor(c.id) ? html`<a class="btn ghost sm" href="/aide/${docFor(c.id)!.slug}" target="_blank">Guide complet →</a>` : ''}</div>` : ''}</div></details>`;
 }
 
 export const gradeBadge = (g: string | null) => (g ? html`<span class="grade g${g}">${g}</span>` : html`<span class="mut">—</span>`);

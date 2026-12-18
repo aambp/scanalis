@@ -6,18 +6,19 @@ import { sendMail } from './mail';
 import { runUserScan } from './runscan';
 import { CATEGORY_LABEL, type Category, type ScanResult } from './scan/types';
 import { gradeBadge } from './ui';
+import { createPortal, createProCheckout, PRO_PLAN } from './stripe';
 
 type Page = (c: any, title: string, body: any, status?: number, active?: string) => Promise<Response>;
 type Flash = (c: any, path: string, m: string, ok?: boolean) => Response;
 type AppEnv = { Bindings: Env; Variables: { user: User | null } };
 
-export type Account = { pro: boolean; plan_until: number | null; brand_name: string | null; brand_color: string | null; brand_logo: string | null };
+export type Account = { pro: boolean; source: string | null; plan_until: number | null; brand_name: string | null; brand_color: string | null; brand_logo: string | null };
 
 export async function account(env: Env, u: User | null): Promise<Account> {
-  if (!u) return { pro: false, plan_until: null, brand_name: null, brand_color: null, brand_logo: null };
-  const r = await env.DB.prepare('SELECT plan, plan_until, brand_name, brand_color, brand_logo FROM users WHERE id=?').bind(u.id).first<any>();
+  if (!u) return { pro: false, source: null, plan_until: null, brand_name: null, brand_color: null, brand_logo: null };
+  const r = await env.DB.prepare('SELECT plan, plan_until, plan_source, brand_name, brand_color, brand_logo FROM users WHERE id=?').bind(u.id).first<any>();
   const pro = isAdmin(env, u.email) || (r?.plan === 'pro' && (!r.plan_until || r.plan_until > now()));
-  return { pro, plan_until: r?.plan_until ?? null, brand_name: r?.brand_name ?? null, brand_color: r?.brand_color ?? null, brand_logo: r?.brand_logo ?? null };
+  return { pro, source: r?.plan_source ?? null, plan_until: r?.plan_until ?? null, brand_name: r?.brand_name ?? null, brand_color: r?.brand_color ?? null, brand_logo: r?.brand_logo ?? null };
 }
 export const isProUser = async (env: Env, u: User) => (await account(env, u)).pro;
 
@@ -124,6 +125,19 @@ ${cats.map((cat) => html`<tr><td>${CATEGORY_LABEL[cat]}</td>${ok.map((x) => cell
 <tr><td></td>${ok.map((x) => html`<td><a class="btn sec sm" href="/scan/${x.r.scanId}">Rapport</a></td>`)}</tr></table></div></div>`, 200, 'comparer');
   });
 
+  // ---------- Abonnement ----------
+  g.post('/compte/pro', async (c) => {
+    const u = c.get('user'); if (!u) return c.redirect('/connexion');
+    const url = await createProCheckout(c.env, u).catch((e) => { console.error(e); return null; });
+    return url ? c.redirect(url, 303) : flash(c, '/compte#pro', 'Paiement indisponible pour le moment : contactez-nous pour activer le Pro.', false);
+  });
+  g.post('/compte/portail', async (c) => {
+    const u = c.get('user'); if (!u) return c.redirect('/connexion');
+    const r = await c.env.DB.prepare('SELECT stripe_customer FROM users WHERE id=?').bind(u.id).first<{ stripe_customer: string | null }>();
+    const url = r?.stripe_customer ? await createPortal(c.env, r.stripe_customer).catch(() => null) : null;
+    return url ? c.redirect(url, 303) : flash(c, '/compte#pro', 'Aucun abonnement Stripe à gérer.', false);
+  });
+
   // ---------- Marque blanche ----------
   g.post('/compte/marque', async (c) => {
     const u = c.get('user'); if (!u) return c.redirect('/connexion');
@@ -144,8 +158,9 @@ ${cats.map((cat) => html`<tr><td>${CATEGORY_LABEL[cat]}</td>${ok.map((x) => cell
 export function proAccountCard(acc: Account, admin: boolean) {
   const until = acc.plan_until ? new Date(acc.plan_until).toLocaleDateString('fr-FR') : null;
   return html`<div class="card" id="pro"><div class="row" style="justify-content:space-between"><div><div class="k">Offre</div><h2 style="margin:4px 0 0">${acc.pro ? `Pro${admin ? ' (super admin)' : until ? ` · jusqu'au ${until}` : ''}` : 'Gratuite'}</h2></div>
-${acc.pro ? html`<span class="pill adm"><span class="dot"></span>PRO</span>` : html`<a class="btn" href="mailto:aam@amn-conseil.fr?subject=Offre%20Pro%20Scanalis">Passer Pro</a>`}</div>
-<p class="mut">${acc.pro ? 'Parc multi-sites, comparaison concurrentielle, rapports à votre marque, surveillance incluse, 60 explications IA par jour.' : 'Pro : parc multi-sites, comparaison avec vos concurrents, rapports à votre marque, surveillance incluse et 60 explications IA par jour.'}</p>
+${acc.pro ? html`<div class="row"><span class="pill adm"><span class="dot"></span>PRO</span>${acc.source === 'stripe' ? html`<form method="post" action="/compte/portail" style="margin:0"><button class="btn sec sm">Gérer l'abonnement</button></form>` : ''}</div>`
+  : html`<form method="post" action="/compte/pro" style="margin:0"><button class="btn">Passer Pro · ${PRO_PLAN.priceCents / 100} €/mois</button></form>`}</div>
+<p class="mut">${acc.pro ? 'Parc multi-sites, comparaison concurrentielle, rapports à votre marque, surveillance incluse, 60 explications IA par jour.' : `Pro : ${PRO_PLAN.credits} crédits chaque mois, parc multi-sites, comparaison avec vos concurrents, rapports à votre marque, surveillance incluse et 60 explications IA par jour. Sans engagement.`}</p>
 ${acc.pro ? html`<form method="post" action="/compte/marque" class="row" id="marque" style="margin-top:8px">
 <input type="text" name="brand_name" value="${acc.brand_name ?? ''}" placeholder="Nom de votre agence" maxlength="60">
 <input type="text" name="brand_logo" value="${acc.brand_logo ?? ''}" placeholder="URL https de votre logo">

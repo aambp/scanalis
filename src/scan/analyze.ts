@@ -86,10 +86,13 @@ export function analyzeHeaders(headers: Headers): Check[] {
   const acac = H(headers, 'access-control-allow-credentials');
   out.push({
     id: 'cors', category: 'headers', title: 'CORS', weight: 6,
-    status: acao === '*' && acac === 'true' ? 'fail' : acao === '*' ? 'warn' : 'pass',
-    detail: acao === '*' && acac === 'true' ? 'Origine * avec credentials : configuration dangereuse.'
-      : acao === '*' ? 'Toute origine peut lire les réponses de la page d\'accueil.' : 'Pas de CORS permissif sur la page d\'accueil.',
-    fix: acao === '*' ? 'Limiter Access-Control-Allow-Origin aux origines de confiance.' : undefined,
+    // ACAO: * sans credentials sur une page publique = sans risque (défaut de nombreux hébergeurs statiques / CDN)
+    status: acao === '*' && acac === 'true' ? 'fail' : acao && acao !== '*' && acac === 'true' && /null/i.test(acao) ? 'warn' : acao === '*' ? 'info' : 'pass',
+    detail: acao === '*' && acac === 'true' ? 'Origine * avec credentials : n\'importe quel site peut lire les réponses au nom de vos visiteurs connectés.'
+      : acao && /null/i.test(acao) && acac === 'true' ? 'Origine « null » autorisée avec credentials : exploitable depuis une iframe sandbox.'
+      : acao === '*' ? 'Access-Control-Allow-Origin: * sans credentials : sans risque pour une page publique (réglage par défaut de nombreux hébergeurs). À éviter seulement sur une API privée.'
+      : 'Pas de CORS permissif sur la page d\'accueil.',
+    fix: acac === 'true' && (acao === '*' || /null/i.test(acao ?? '')) ? 'Limiter Access-Control-Allow-Origin à une liste d\'origines de confiance, jamais * ni null avec credentials.' : undefined,
   });
 
   return out;
