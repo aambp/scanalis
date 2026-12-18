@@ -2,6 +2,7 @@ import { balance, debitAndCreateScan, refundScan } from './credits';
 import { COSTS, type Env, isAdmin, now, uuid } from './lib';
 import { sendMail } from './mail';
 import { passiveScan } from './scan/passive';
+import { sendWebhook } from './growth';
 
 const DAY = 86400_000;
 
@@ -34,6 +35,8 @@ export async function runMonitors(env: Env) {
       if (alerts.length)
         await sendMail(env, m.email, `⚠ Scanalis : ${m.hostname} (${res.grade})`,
           `<p>${alerts.join('<br>')}</p><p><a href="${env.APP_URL}/scan/${scanId}">Voir le rapport</a></p>`).catch(console.error);
+      if (alerts.length && m.webhook_url)
+        await sendWebhook(m.webhook_url, `⚠️ Scanalis — ${m.hostname} : note ${res.grade} (${res.score}/100)\n${alerts.join('\n')}\n${env.APP_URL}/scan/${scanId}`).catch(console.error);
     } catch (e: any) {
       await refundScan(env, scanId, e?.message ?? 'erreur');
       await env.DB.prepare('UPDATE monitors SET next_run_at=? WHERE id=?').bind(now() + 3600_000, m.id).run();

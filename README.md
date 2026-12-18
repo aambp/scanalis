@@ -34,7 +34,12 @@ Grand livre append-only `credit_ledger` (solde = SUM). Débit atomique avec la c
 ## Tester une vraie analyse en local (Node)
 `npx tsx scripts/live.mts`
 
+## Fonctionnalités
+Analyse passive (HTTPS, en-têtes, cookies, CMS/extensions WordPress obsolètes, PHP, RGPD, DNS/e-mail) · essai gratuit sans compte (3/jour/IP, aperçu) · badge SVG public · PDF avec page de garde · parrainage (+5/+5, plafond 20) · historique de note · surveillance + e-mail + webhook Slack/Teams/Discord · API `/api/v1` (clés `sk_scanalis_…`, doc `/api`) · super admin `/admin` (`ADMIN_EMAILS`).
+
 ## TODO
 - Étape 2 : container `scanalis-engine` (nuclei -severity critical,high,medium, testssl.sh, top ports) + Queue.
-- Option : audit accessibilité axe-core (RGAA), inspiré de cds-snc/scan-websites.
+- Audit accessibilité RGAA (axe-core via Browser Rendering).
+- Fuites de données (API Have I Been Pwned, clé payante).
+- Abonnement Pro Stripe (crédits mensuels).
 - CGU définitives, mentions légales, validation prix TTC.

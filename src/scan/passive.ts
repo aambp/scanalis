@@ -2,6 +2,8 @@ import { doh, txtValues } from '../dns';
 import { isPrivateIp } from '../guard';
 import { analyzeCookies, analyzeDmarc, analyzeHeaders, analyzeMixedContent, analyzeSecurityTxt, analyzeSpf, certCheck } from './analyze';
 import { grade } from './grade';
+import { cmsChecks, detectTech, type Tech } from './cms';
+import { privacyChecks } from './privacy';
 import type { Check, ScanResult } from './types';
 
 const UA = 'Scanalis/1.0 (+https://scanalis.amn-conseil.fr/bot)';
@@ -95,10 +97,15 @@ export async function passiveScan(hostname: string): Promise<ScanResult> {
     checks.push({ id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10, status: 'info', detail: 'Port 80 fermé ou injoignable (acceptable si HSTS est en place).' });
   }
 
+  let tech: Tech[] = [];
   if (headers) {
+    const cookies = headers.getSetCookie?.() ?? [];
     checks.push(...analyzeHeaders(headers));
-    checks.push(analyzeCookies(headers.getSetCookie?.() ?? []));
+    checks.push(analyzeCookies(cookies));
     if (html) checks.push(analyzeMixedContent(html));
+    tech = detectTech(html, headers);
+    checks.push(...(await cmsChecks(tech, html)));
+    if (html) checks.push(...privacyChecks(html, cookies));
   }
 
   // En parallèle : certificat, DNS, security.txt
@@ -137,5 +144,5 @@ export async function passiveScan(hostname: string): Promise<ScanResult> {
   checks.push(analyzeSecurityTxt(sec.status, sec.body));
 
   const g = grade(checks);
-  return { hostname, finalUrl, checks, ...g, durationMs: Date.now() - t0 };
+  return { hostname, finalUrl, checks, ...g, tech, durationMs: Date.now() - t0 };
 }

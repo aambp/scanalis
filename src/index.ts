@@ -6,6 +6,8 @@ import { doh, txtValues } from './dns';
 import { normalizeHost } from './guard';
 import { COSTS, type Env, type User, isAdmin, now, randomToken, uuid } from './lib';
 import { adminRoutes } from './admin';
+import { runUserScan } from './runscan';
+import { captureRef, growthRoutes, historyChart, REFERRAL_BONUS, referralCode, validWebhook } from './growth';
 import { runMonitors } from './monitor';
 import { passiveScan, ScanError } from './scan/passive';
 import type { ScanResult } from './scan/types';
@@ -16,6 +18,7 @@ type App = { Bindings: Env; Variables: { user: User | null } };
 const app = new Hono<App>();
 
 app.use('*', async (c, next) => {
+  captureRef(c);
   c.set('user', await currentUser(c));
   await next();
   c.header('X-Content-Type-Options', 'nosniff');
@@ -64,6 +67,11 @@ app.post('/deconnexion', async (c) => { await logout(c); return c.redirect('/');
 app.get('/compte', async (c) => {
   const r = needUser(c); if (r) return r;
   const u = c.get('user')!;
+  const [code, keys, refs] = await Promise.all([
+    referralCode(c.env, u.id),
+    c.env.DB.prepare('SELECT id, prefix, created_at, last_used_at FROM api_keys WHERE user_id=? AND revoked_at IS NULL ORDER BY created_at DESC').bind(u.id).all<any>(),
+    c.env.DB.prepare('SELECT COUNT(*) n FROM users WHERE referred_by=?').bind(u.id).first<{ n: number }>(),
+  ]);
   const [scans, mons] = await Promise.all([
     c.env.DB.prepare('SELECT id, hostname, kind, status, grade, score, created_at FROM scans WHERE user_id=? ORDER BY created_at DESC LIMIT 50').bind(u.id).all<any>(),
     c.env.DB.prepare('SELECT m.id, m.hostname, m.frequency, m.next_run_at, s.grade FROM monitors m LEFT JOIN scans s ON s.id=m.last_scan_id WHERE m.user_id=? AND m.active=1').bind(u.id).all<any>(),
@@ -78,9 +86,17 @@ ${scans.results.map((s) => html`<tr><td>${gradeBadge(s.grade)}</td><td>${s.hostn
 <div class="card"><h2>Surveillance</h2>${mons.results.length ? html`<table>${mons.results.map((m) => html`<tr><td>${gradeBadge(m.grade)}</td><td>${m.hostname}</td><td>${m.frequency === 'daily' ? 'Quotidienne' : 'Hebdomadaire'}</td><td class="mut">prochain : ${fmt(m.next_run_at)}</td>
 <td><form method="post" action="/surveillance/${m.id}/stop" style="margin:0"><button class="btn sec">Arrêter</button></form></td></tr>`)}</table>` : ''}
 <form method="post" action="/surveillance" class="row" style="margin-top:12px"><input type="text" name="host" placeholder="site à surveiller" required>
-<select name="frequency" style="width:170px"><option value="weekly">Hebdomadaire</option><option value="daily">Quotidienne</option></select><button class="btn">Surveiller</button></form>
+<select name="frequency" style="width:170px"><option value="weekly">Hebdomadaire</option><option value="daily">Quotidienne</option></select>
+<input type="text" name="webhook" placeholder="Webhook Slack / Teams / Discord (facultatif)" style="flex-basis:100%"><button class="btn">Surveiller</button></form>
 <p class="mut small">${COSTS.monitor} crédit par contrôle. Alerte e-mail si la note baisse ou si le certificat expire sous 14 jours.</p></div>
-<h2 id="credits">Acheter des crédits</h2>${pricing(true)}`, 200, 'compte');
+<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+<div class="card" style="margin:0"><h2>Parrainage</h2><p class="mut">Invitez vos contacts : ${REFERRAL_BONUS} crédits pour vous et ${REFERRAL_BONUS} pour eux à l'inscription. ${refs?.n ?? 0} filleul(s) à ce jour.</p>
+<pre>${c.env.APP_URL}/?ref=${code}</pre></div>
+<div class="card" style="margin:0" id="api"><h2>API</h2><p class="mut">Lancez vos analyses depuis vos outils. <a href="/api">Documentation</a></p>
+${keys.results.map((k: any) => html`<div class="row small" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><code>${k.prefix}…</code><span class="mut">${k.last_used_at ? 'utilisée ' + fmt(k.last_used_at) : 'jamais utilisée'}</span>
+<form method="post" action="/compte/api-keys/${k.id}/revoke" style="margin:0"><button class="btn ghost sm">Révoquer</button></form></div>`)}
+<form method="post" action="/compte/api-keys" style="margin-top:10px"><button class="btn sec sm">Créer une clé API</button></form></div></div>
+<h2 id="credits" style="margin-top:24px">Acheter des crédits</h2>${pricing(true)}`, 200, 'compte');
 });
 
 app.post('/achat/:pack', async (c) => {
@@ -99,22 +115,10 @@ app.post('/scan', async (c) => {
   const host = normalizeHost(String(f.host ?? ''));
   if (!host) return flash(c, '/compte', 'Nom de domaine invalide (ex. : mon-site.fr).', false);
   if (f.kind === 'active') return page(c, 'Analyse', msg('L\'analyse approfondie arrive très bientôt.', true), 400);
-  const running = await c.env.DB.prepare(`SELECT COUNT(*) n FROM scans WHERE user_id=? AND status IN ('queued','running') AND created_at > ?`).bind(u.id, now() - 600_000).first<{ n: number }>();
-  if ((running?.n ?? 0) >= 5) return flash(c, '/compte', '5 analyses déjà en cours, patientez un instant.', false);
-
-  const scanId = uuid();
-  const cost = isAdmin(c.env, u.email) ? 0 : COSTS.passive;
-  if (!(await debitAndCreateScan(c.env, { scanId, userId: u.id, hostname: host, kind: 'passive', cost })))
-    return page(c, 'Crédits insuffisants', html`${msg('Crédits insuffisants : rechargez pour continuer.', true)}${pricing(true)}`, 402);
-  try {
-    const res = await passiveScan(host);
-    await c.env.DB.prepare(`UPDATE scans SET status='done', score=?, grade=?, result_json=?, finished_at=? WHERE id=?`)
-      .bind(res.score, res.grade, JSON.stringify(res), now(), scanId).run();
-    return c.redirect(`/scan/${scanId}`, 303);
-  } catch (e: any) {
-    await refundScan(c.env, scanId, e?.message ?? 'erreur');
-    return flash(c, '/compte', `${e instanceof ScanError ? e.message : 'Analyse impossible pour le moment.'}${cost ? ' Votre crédit a été remboursé.' : ''}`, false);
-  }
+  const r2 = await runUserScan(c.env, u, host);
+  if (r2.ok) return c.redirect(`/scan/${r2.scanId}`, 303);
+  if (r2.code === 'credits') return page(c, 'Crédits insuffisants', html`${msg('Crédits insuffisants : rechargez pour continuer.', true)}${pricing(true)}`, 402);
+  return flash(c, '/compte', r2.message, false);
 });
 
 app.get('/scan/:id', async (c) => {
@@ -122,7 +126,8 @@ app.get('/scan/:id', async (c) => {
   const s = await c.env.DB.prepare(`SELECT * FROM scans WHERE id=? AND user_id=? AND status='done'`).bind(c.req.param('id'), c.get('user')!.id).first<any>();
   if (!s) return page(c, 'Introuvable', msg('Rapport introuvable.', true), 404);
   const res = JSON.parse(s.result_json) as ScanResult;
-  return page(c, `Rapport ${s.hostname}`, report(res, { date: s.created_at, owner: true, scanId: s.id, shareUrl: s.share_token ? `${c.env.APP_URL}/r/${s.share_token}` : undefined }));
+  const hist = await historyChart(c.env, s.user_id, s.hostname, s.id);
+  return page(c, `Rapport ${s.hostname}`, html`${report(res, { date: s.created_at, owner: true, scanId: s.id, shareUrl: s.share_token ? `${c.env.APP_URL}/r/${s.share_token}` : undefined })}${hist}`);
 });
 
 app.post('/scan/:id/partage', async (c) => {
@@ -145,9 +150,11 @@ app.post('/surveillance', async (c) => {
   const host = normalizeHost(String(f.host ?? ''));
   if (!host) return page(c, 'Surveillance', msg('Nom de domaine invalide.', true), 400);
   const freq = f.frequency === 'daily' ? 'daily' : 'weekly';
-  await c.env.DB.prepare(`INSERT INTO monitors (id, user_id, hostname, frequency, next_run_at, created_at) VALUES (?,?,?,?,?,?)
-    ON CONFLICT(user_id, hostname) DO UPDATE SET active=1, frequency=excluded.frequency, next_run_at=excluded.next_run_at`)
-    .bind(uuid(), c.get('user')!.id, host, freq, now(), now()).run();
+  const webhook = String(f.webhook ?? '').trim() || null;
+  if (webhook && !(await validWebhook(webhook))) return flash(c, '/compte', 'Webhook invalide (URL https publique attendue).', false);
+  await c.env.DB.prepare(`INSERT INTO monitors (id, user_id, hostname, frequency, next_run_at, created_at, webhook_url) VALUES (?,?,?,?,?,?,?)
+    ON CONFLICT(user_id, hostname) DO UPDATE SET active=1, frequency=excluded.frequency, next_run_at=excluded.next_run_at, webhook_url=excluded.webhook_url`)
+    .bind(uuid(), c.get('user')!.id, host, freq, now(), now(), webhook).run();
   return flash(c, '/compte', `Surveillance de ${host} activée.`);
 });
 
@@ -204,6 +211,7 @@ app.post('/domaines/:id/verifier', async (c) => {
 
 // ---------- Stripe ----------
 app.route('/admin', adminRoutes(page, flash));
+app.route('/', growthRoutes(page, flash));
 
 app.post('/stripe/webhook', async (c) => {
   if (!c.env.STRIPE_WEBHOOK_SECRET) return c.text('not configured', 503);

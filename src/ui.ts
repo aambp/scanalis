@@ -108,7 +108,8 @@ main{animation:pg .45s ease-out}@keyframes pg{from{opacity:0;transform:translate
 .t-bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--a);transform-origin:left}.toast.bad .t-bar{background:var(--bad)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:720px){.nl.hide-m{display:none}.chk .body{padding-left:2px}.cat{grid-template-columns:110px 1fr 40px}}
-@media print{header,footer,.noprint,#ov{display:none!important}body{background:#fff}.card{box-shadow:none}}
+.cover{display:none}@media print{header,footer,.noprint,#ov{display:none!important}body{background:#fff;color:#14203b}.card{box-shadow:none;animation:none;break-inside:avoid}main{animation:none}details.chk .body{display:block}details.chk summary:after{display:none}
+.cover{display:flex;flex-direction:column;justify-content:center;min-height:92vh;break-after:page;padding:40px;border-left:10px solid #2aa39c}.cover h1{font-size:44px;margin-top:40vh}.cover h2{font-size:28px;color:#22407f;margin:0}@page{margin:14mm}}
 </style>`);
 
 const SCRIPT = raw(`<script>
@@ -169,13 +170,16 @@ export function landing(loggedIn: boolean, freeCredits: string, sitekey?: string
   return html`<section class="hero"><span class="eyebrow">${ICON.shield} Audit de sécurité web en 10 secondes</span>
 <h1>Votre site est-il vraiment protégé&nbsp;?</h1>
 <p>HTTPS, certificat, en-têtes, cookies, DNS et e-mail : une note de A à F et des correctifs prêts à copier-coller.</p>
-${loggedIn ? scanForm(sitekey) : html`<form action="/connexion" class="row"><input type="text" name="host" placeholder="votre-site.fr" autocomplete="off"><button class="btn">${ICON.radar} Analyser gratuitement</button></form>`}
-<div class="ticks"><span>${freeCredits} analyses offertes</span><span>Sans installation</span><span>Sans intrusion</span></div></section>
+${loggedIn ? scanForm(sitekey) : html`<form method="post" action="/essai" class="row" data-scan><input type="text" name="host" placeholder="votre-site.fr" required autocomplete="off" inputmode="url"><button class="btn">${ICON.radar} Analyser gratuitement</button></form>`}
+<div class="ticks"><span>Aperçu gratuit sans compte</span><span>${freeCredits} rapports complets offerts</span><span>Sans intrusion</span></div></section>
 <div class="sec-t" id="fonctions"><h2>Tout ce qu'un attaquant voit, en un rapport</h2><p>Les contrôles que font les auditeurs, sans le jargon.</p></div>
 <div class="grid3">
 ${feat(ICON.lock, 'HTTPS & certificat', 'Redirection, HSTS, expiration du certificat, contenu mixte.')}
 ${feat(ICON.shield, 'En-têtes de sécurité', 'CSP, clickjacking, nosniff, Referrer et Permissions-Policy, CORS.')}
 ${feat(ICON.bolt, 'DNS & e-mail', 'SPF, DMARC, DNSSEC, CAA : empêchez l\'usurpation de votre domaine.')}
+${feat(ICON.radar, 'CMS & extensions', 'WordPress, PHP et extensions obsolètes détectés et comparés aux dernières versions.')}
+${feat(ICON.user, 'RGPD', 'Traceurs sans consentement, cookies posés d\'office, mentions légales.')}
+${feat(ICON.code, 'API & badge', 'Automatisez vos analyses et affichez votre note sur votre site.')}
 ${feat(ICON.code, 'Correctifs copiables', 'Pour chaque point : la ligne nginx, Apache ou DNS à ajouter.')}
 ${feat(ICON.bell, 'Surveillance', 'Contrôle quotidien ou hebdo, alerte si la note baisse ou le certificat expire.')}
 ${feat(ICON.share, 'Rapport partageable', 'Lien public et export PDF pour votre prestataire ou votre client.')}
@@ -184,7 +188,7 @@ ${feat(ICON.share, 'Rapport partageable', 'Lien public et export PDF pour votre 
 ${pricing(loggedIn)}`;
 }
 
-const ORDER: Category[] = ['https', 'headers', 'cookies', 'dns', 'exposure'];
+const ORDER: Category[] = ['https', 'headers', 'cookies', 'cms', 'privacy', 'dns', 'exposure'];
 const ST = { pass: 'Conforme', warn: 'À améliorer', fail: 'Critique', info: 'Info' } as const;
 const GCOL: Record<string, string> = { A: '#1f9d6b', B: '#5f9e2f', C: '#c9a21a', D: '#e07a1f', E: '#d6453d', F: '#8e1f28' };
 
@@ -198,13 +202,17 @@ export function report(r: ScanResult, meta: { date: number; shareUrl?: string; o
   r.checks.forEach((c) => c.status in counts && counts[c.status as keyof typeof counts]++);
   const byCat = (cat: Category) => r.checks.filter((c) => c.category === cat).sort((a, b) => rank(a) - rank(b));
   const catPct = (cat: Category) => { const cs = byCat(cat).filter((c) => c.status !== 'info'); return cs.length ? Math.round((cs.filter((c) => c.status === 'pass').length / cs.length) * 100) : 100; };
-  return html`<div class="card"><div class="row" style="gap:28px;align-items:center">${ring(r.grade, r.score)}
+  return html`<div class="cover"><div class="row" style="justify-content:space-between">${LOGO}<b>Scanalis · AMN CONSEIL</b></div>
+<h1>Rapport de sécurité</h1><h2>${r.hostname}</h2><p>Note ${r.grade} — ${r.score}/100</p><p class="mut">${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })}</p>
+<p class="mut small">Analyse passive des éléments publiquement accessibles. Document confidentiel.</p></div>
+<div class="card"><div class="row" style="gap:28px;align-items:center">${ring(r.grade, r.score)}
 <div style="flex:1;min-width:240px"><div class="mut small">Rapport de sécurité</div><h1 style="font-size:32px;margin:2px 0 10px">${r.hostname}</h1>
 <div class="row small" style="gap:8px"><span class="st fail">${counts.fail} critique${counts.fail > 1 ? 's' : ''}</span><span class="st warn">${counts.warn} à améliorer</span><span class="st pass">${counts.pass} conforme${counts.pass > 1 ? 's' : ''}</span></div>
 <div class="mut small" style="margin-top:10px">Analyse passive du ${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} · ${(r.durationMs / 1000).toFixed(1)} s</div></div>
 ${meta.owner ? html`<div class="noprint" style="display:flex;flex-direction:column;gap:8px;min-width:200px">
 <button class="btn sec" onclick="print()">Exporter en PDF</button>
 ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writeText('${meta.shareUrl}');toast('Lien de partage copié')">${ICON.share} Copier le lien</button>` : html`<form method="post" action="/scan/${meta.scanId}/partage"><button class="btn sec" style="width:100%">${ICON.share} Créer un lien de partage</button></form>`}
+<form method="post" action="/badge"><input type="hidden" name="host" value="${r.hostname}"><button class="btn sec" style="width:100%">Badge pour mon site</button></form>
 <form method="post" action="/scan" data-scan><input type="hidden" name="host" value="${r.hostname}"><input type="hidden" name="kind" value="passive"><button class="btn" style="width:100%">Relancer</button></form>
 </div>` : ''}</div>
 <div style="margin-top:22px">${ORDER.filter((cat) => byCat(cat).length).map((cat) => html`<div class="cat"><span>${CATEGORY_LABEL[cat]}</span><div class="bar"><i style="width:${catPct(cat)}%"></i></div><b class="small">${catPct(cat)}%</b></div>`)}</div></div>

@@ -3,6 +3,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { grantWelcome } from './credits';
 import { type Env, type User, now, randomToken, sha256, uuid } from './lib';
 import { sendMail } from './mail';
+import { applyReferral, readRef } from './growth';
 
 const SESSION_COOKIE = 'sc_session';
 const SESSION_DAYS = 30;
@@ -31,7 +32,7 @@ export async function consumeMagicLink(c: Context<{ Bindings: Env; Variables: an
   if (!user) {
     const id = uuid();
     const ins = await env.DB.prepare('INSERT OR IGNORE INTO users (id, email, created_at) VALUES (?,?,?)').bind(id, row.email, now()).run();
-    if (ins.meta.changes) await grantWelcome(env, id);
+    if (ins.meta.changes) { await grantWelcome(env, id); await applyReferral(env, id, readRef(c)); }
     user = await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(row.email).first<{ id: string }>();
   }
   const sess = randomToken();
