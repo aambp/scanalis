@@ -158,6 +158,8 @@ footer{color:var(--mut);font-size:13px;padding:28px 0;border-top:1px solid var(-
 .ipc{font-weight:700;color:var(--a2)}.hchip{display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:8px;background:var(--tabs);border:1px solid var(--line);font-size:12px;white-space:nowrap}.hchip b{color:var(--a);font:700 10px var(--mono);margin-left:4px}
 table.infra td{vertical-align:top}.kc b{color:var(--bad)}.kh b{color:#ff8a3d}.km b{color:var(--warn)}.kl b{color:var(--ok)}
 details.shr summary{list-style:none;cursor:pointer}details.shr summary::-webkit-details-marker{display:none}details.shr div{max-width:260px;margin-top:6px}
+.myip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px;padding:9px 14px;border-radius:12px;background:var(--inp);border:1px solid var(--line2);font-size:13.5px}
+.myip code{font:700 14px var(--mono);color:var(--a)}.myip a{font-weight:700;text-decoration:none;margin-left:4px}.dotlive{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pu 2s infinite}
 .cover{display:none}
 @media print{html,body{background:#fff!important;color:#14203b}body:before{display:none}header,footer,.noprint,#ov{display:none!important}
 .card{background:#fff;box-shadow:none;border:1px solid #dde3ee;animation:none;break-inside:avoid;backdrop-filter:none}main{animation:none}.mut,.chk .body p{color:#555}pre{background:#f3f5f9;color:#14203b}
@@ -245,12 +247,15 @@ export function pricing(loggedIn: boolean) {
 <p class="mut small" style="text-align:center;margin-top:14px">Passive : ${COSTS.passive} crédit · Approfondie (domaine vérifié) : ${COSTS.active} crédits · Surveillance : ${COSTS.monitor} crédit par contrôle · Paiement sécurisé Stripe</p>`;
 }
 
-export function landing(loggedIn: boolean, freeCredits: string, sitekey?: string) {
+export type Visitor = { ip?: string; country?: string; city?: string; org?: string; asn?: number };
+export function landing(loggedIn: boolean, freeCredits: string, sitekey?: string, v: Visitor = {}) {
+  const fl = v.country && /^[A-Z]{2}$/.test(v.country) ? String.fromCodePoint(...[...v.country].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🌐';
   const feat = (ic: any, t: string, d: string) => html`<div class="card feat" style="margin:0"><div class="fi">${ic}</div><h3>${t}</h3><p class="mut" style="margin:0">${d}</p></div>`;
   return html`<section class="hero"><span class="eyebrow">${ICON.shield} AUDIT DE SÉCURITÉ WEB · EN DIRECT</span>
 <h1>Votre site est-il vraiment protégé&nbsp;?</h1>
 <p>HTTPS, certificat, en-têtes, cookies, DNS et e-mail : une note de A à F et des correctifs prêts à copier-coller.</p>
 ${loggedIn ? scanForm(sitekey) : html`<form method="post" action="/essai" class="row" data-scan data-stream><input type="text" name="host" placeholder="votre-site.fr" required autocomplete="off" inputmode="url"><button class="btn">${ICON.radar} Analyser gratuitement</button></form>`}
+${v.ip ? html`<div class="myip"><span class="dotlive"></span><span class="mut">Votre IP</span><code>${v.ip}</code><span>${fl} ${[v.city, v.country].filter(Boolean).join(', ')}</span>${v.org ? html`<span class="mut">· ${v.org}${v.asn ? ` (AS${v.asn})` : ''}</span>` : ''}<a href="/ip?ip=${encodeURIComponent(v.ip)}">Analyser mon IP →</a></div>` : ''}
 <div class="ticks"><span>Aperçu gratuit sans compte</span><span>${freeCredits} rapports complets offerts</span><span>Sans intrusion</span></div></section>
 <div class="sec-t" id="fonctions"><h2>Tout ce qu'un attaquant voit, en un rapport</h2><p>Les contrôles que font les auditeurs, sans le jargon.</p></div>
 <div class="grid3">

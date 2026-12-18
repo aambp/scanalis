@@ -64,7 +64,12 @@ const msg = (t: string, err = false) => html`<div class="alert ${err ? 'err' : '
 app.get('/email-logo.png', (c) => c.body(Uint8Array.from(atob(EMAIL_LOGO_PNG), (ch) => ch.charCodeAt(0)), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }));
 app.get('/favicon.svg', (c) => c.body(String(LOGO).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 200, { 'content-type': 'image/svg+xml' }));
 
-app.get('/', (c) => page(c, 'Vérifiez la sécurité de votre site', landing(!!c.get('user'), c.env.FREE_CREDITS, c.env.TURNSTILE_SITEKEY)));
+app.get('/', (c) => {
+  const cf: any = (c.req.raw as any).cf ?? {};
+  const v = { ip: c.req.header('cf-connecting-ip'), country: cf.country, city: cf.city, org: cf.asOrganization, asn: cf.asn };
+  c.header('Cache-Control', 'private, no-store');
+  return page(c, 'Vérifiez la sécurité de votre site', landing(!!c.get('user'), c.env.FREE_CREDITS, c.env.TURNSTILE_SITEKEY, v));
+});
 
 // ---------- Auth ----------
 app.get('/connexion', (c) => c.get('user') ? c.redirect('/compte') : page(c, 'Connexion', html`<div class="card" style="max-width:460px;margin:40px auto;padding:32px"><div style="text-align:center;margin-bottom:18px">${LOGO}<h2 style="margin:10px 0 4px">${c.req.query('envoye') ? 'Consultez vos e-mails' : 'Connexion ou inscription'}</h2>
@@ -244,12 +249,12 @@ app.post('/scan/:id/infra', async (c) => {
 
 // ---------- Analyse d'une adresse IP ----------
 app.get('/ip', async (c) => {
-  const r = needUser(c); if (r) return r;
+  if (!c.get('user')) return flash(c, '/connexion', 'Connectez-vous pour analyser une adresse IP (3 analyses offertes à l\'inscription).', false);
   const u = c.get('user')!;
   const free = isAdmin(c.env, u.email) || (await isProUser(c.env, u));
   return page(c, 'Analyse IP', html`<div class="card"><div class="k">Analyse IP</div><h1 style="font-size:32px">Que révèle votre adresse IP ?</h1>
 <p class="mut">Propriétaire du réseau, pays, nom inverse, ports ouverts, vulnérabilités connues et <b>autres sites hébergés sur la même IP</b> (hébergement mutualisé). ${free ? 'Inclus dans votre offre.' : `${INFRA_COST} crédits par analyse.`}</p>
-<form method="post" action="/ip" class="row" data-scan data-stream data-title="ANALYSE IP" data-mode="ip"><input type="text" name="ip" placeholder="217.160.0.92" required inputmode="decimal"><button class="btn">Analyser l'IP</button></form></div>`, 200, 'ip');
+<form method="post" action="/ip" class="row" data-scan data-stream data-title="ANALYSE IP" data-mode="ip"><input type="text" name="ip" value="${(c.req.query('ip') ?? '').slice(0, 45)}" placeholder="217.160.0.92" required inputmode="decimal"><button class="btn">Analyser l'IP</button></form></div>`, 200, 'ip');
 });
 
 app.post('/ip', async (c) => {
