@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { html } from 'hono/html';
 import { type Env, type User, PACKS, isAdmin, now, uuid } from './lib';
-import { sendMail } from './mail';
+import { sendBranded } from './mail';
 
 type Page = (c: any, title: string, body: any, status?: number, active?: string) => Promise<Response>;
 type Flash = (c: any, path: string, m: string, ok?: boolean) => Response;
@@ -88,8 +88,13 @@ ${grants.results.map((g: any) => html`<tr><td class="mut">${fmt(g.created_at)}</
     }
     const until = months === 0 ? null : now() + months * 30 * 86400_000;
     await DB.prepare(`UPDATE users SET plan='pro', plan_until=?, plan_source='admin' WHERE id=?`).bind(until, u.id).run();
-    c.executionCtx.waitUntil(sendMail(c.env, email, 'Votre accès Scanalis Pro est activé',
-      `<p>Bonjour,</p><p>L'offre <b>Scanalis Pro</b> vient d'être activée sur votre compte${until ? ` jusqu'au ${new Date(until).toLocaleDateString('fr-FR')}` : ''} : parc multi-sites, comparaison avec vos concurrents, rapports à votre marque, surveillance incluse et explications IA.</p><p><a href="${c.env.APP_URL}/connexion">Se connecter</a></p><p>— AMN CONSEIL</p>`).catch(console.error));
+    c.executionCtx.waitUntil(sendBranded(c.env, email, 'Votre accès Scanalis Pro est activé', {
+      preheader: 'Parc multi-sites, comparaison, marque blanche et IA : tout est débloqué.', tone: 'success',
+      title: 'Bienvenue dans Scanalis Pro ✦',
+      intro: `Bonjour,<br>L'offre <b>Pro</b> vient d'être activée sur votre compte${until ? ` jusqu'au <b>${new Date(until).toLocaleDateString('fr-FR')}</b>` : ''}.`,
+      button: { label: 'Accéder à mon espace', url: `${c.env.APP_URL}/connexion` },
+      body: '<ul style="padding-left:18px;margin:0"><li>Parc multi-sites avec évolution des notes</li><li>Comparaison avec vos concurrents</li><li>Rapports et PDF à votre marque</li><li>Surveillance incluse et explications IA</li></ul>',
+    }).catch(console.error));
     return flash(c, '/admin', `Pro activé pour ${email}${until ? ` jusqu'au ${new Date(until).toLocaleDateString('fr-FR')}` : ' sans limite'}.`);
   });
 
@@ -114,9 +119,13 @@ ${grants.results.map((g: any) => html`<tr><td class="mut">${fmt(g.created_at)}</
       .bind(user!.id, amount, note, c.get('user')!.email, now()).run();
 
     if (f.notify && amount > 0)
-      c.executionCtx.waitUntil(sendMail(c.env, email, `Vous avez reçu ${amount} crédit${amount > 1 ? 's' : ''} Scanalis`,
-        `<p>Bonjour,</p><p>${amount} crédit${amount > 1 ? 's' : ''} vous ${amount > 1 ? 'ont' : 'a'} été offert${amount > 1 ? 's' : ''} sur <b>Scanalis</b>, le service de vérification de la sécurité des sites web${note ? ` (${note.replace(/[<>&]/g, '')})` : ''}.</p>
-<p><a href="${c.env.APP_URL}/connexion">Se connecter et analyser un site</a></p><p>— AMN CONSEIL</p>`).catch(console.error));
+      c.executionCtx.waitUntil(sendBranded(c.env, email, `Vous avez reçu ${amount} crédit${amount > 1 ? 's' : ''} Scanalis`, {
+        preheader: `${amount} crédit${amount > 1 ? 's' : ''} offert${amount > 1 ? 's' : ''} pour analyser la sécurité de vos sites.`, tone: 'success',
+        title: `${amount} crédit${amount > 1 ? 's' : ''} vous attend${amount > 1 ? 'ent' : ''} 🎁`,
+        intro: `Bonjour,<br>${amount} crédit${amount > 1 ? 's' : ''} vous ${amount > 1 ? 'ont' : 'a'} été offert${amount > 1 ? 's' : ''} sur <b>Scanalis</b>, le service qui vérifie la sécurité de votre site web en quelques secondes${note ? ` <span style="color:#6b7a94">(${note.replace(/[<>&"]/g, '')})</span>` : ''}.`,
+        button: { label: 'Analyser mon site', url: `${c.env.APP_URL}/connexion` },
+        note: 'HTTPS, certificat, en-têtes, cookies, DNS, RGPD : une note de A à F et les correctifs prêts à copier.',
+      }).catch(console.error));
 
     return flash(c, '/admin', `${amount > 0 ? '+' : ''}${amount} crédit${Math.abs(amount) > 1 ? 's' : ''} pour ${email}${created ? ' (compte créé)' : ''}.`);
   });

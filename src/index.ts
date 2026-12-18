@@ -11,6 +11,7 @@ import { ndjson } from './stream';
 import { cgu, confidentialite, mentions } from './legal';
 import { DOCS, helpIndex, helpPage } from './help';
 import { runA11y } from './a11y';
+import { EMAIL_LOGO_PNG } from './email-logo';
 import { account, monthlyReports, proAccountCard, proRoutes } from './pro';
 import { checkOwnership } from './ownership';
 import { engineCallback, reapStaleEngineScans } from './engine';
@@ -48,6 +49,7 @@ const flash = (c: any, path: string, m: string, ok = true) => {
 const needUser = (c: any) => (c.get('user') ? null : c.redirect('/connexion'));
 const msg = (t: string, err = false) => html`<div class="alert ${err ? 'err' : ''}">${t}</div>`;
 
+app.get('/email-logo.png', (c) => c.body(Uint8Array.from(atob(EMAIL_LOGO_PNG), (ch) => ch.charCodeAt(0)), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }));
 app.get('/favicon.svg', (c) => c.body(String(LOGO).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 200, { 'content-type': 'image/svg+xml' }));
 
 app.get('/', (c) => page(c, 'Vérifiez la sécurité de votre site', landing(!!c.get('user'), c.env.FREE_CREDITS, c.env.TURNSTILE_SITEKEY)));

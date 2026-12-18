@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { html, raw } from 'hono/html';
 import { normalizeHost } from './guard';
 import { type Env, type User, COSTS, isAdmin, now } from './lib';
-import { sendMail } from './mail';
+import { sendBranded } from './mail';
+import { sitesTable } from './email';
 import { runUserScan } from './runscan';
 import { CATEGORY_LABEL, type Category, type ScanResult } from './scan/types';
 import { gradeBadge } from './ui';
@@ -177,9 +178,16 @@ export async function monthlyReports(env: Env, at: Date) {
       (SELECT score FROM scans p WHERE p.user_id=m.user_id AND p.hostname=m.hostname AND p.status='done' AND p.created_at < ? ORDER BY p.created_at DESC LIMIT 1) prev
       FROM monitors m LEFT JOIN scans s ON s.id=m.last_scan_id WHERE m.user_id=? AND m.active=1`).bind(at.getTime() - 30 * 86400_000, u.id).all<any>()).results;
     if (!rows.length) continue;
-    const lines = rows.map((r: any) => `<tr><td style="padding:6px 10px"><b>${r.hostname}</b></td><td style="padding:6px 10px">${r.grade ?? '—'} (${r.score ?? '—'}/100)</td><td style="padding:6px 10px">${r.prev == null || r.score == null ? '' : (r.score - r.prev > 0 ? '+' : '') + (r.score - r.prev) + ' pts sur 30 j'}</td><td style="padding:6px 10px">${r.id ? `<a href="${env.APP_URL}/scan/${r.id}">rapport</a>` : ''}</td></tr>`).join('');
-    await sendMail(env, u.email, `Scanalis — votre bilan sécurité de ${at.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`,
-      `<p>Bonjour,</p><p>Voici l'état de vos sites surveillés :</p><table style="border-collapse:collapse">${lines}</table><p><a href="${env.APP_URL}/compte">Ouvrir Scanalis</a></p><p>— Scanalis, AMN CONSEIL</p>`).catch(console.error);
+    const month = at.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    const table = sitesTable(rows.map((r: any) => ({ host: r.hostname, grade: r.grade, score: r.score, url: r.id ? `${env.APP_URL}/scan/${r.id}` : undefined,
+      delta: r.prev == null || r.score == null ? undefined : `${r.score - r.prev > 0 ? '+' : ''}${r.score - r.prev} pts sur 30 jours` })));
+    await sendBranded(env, u.email, `Votre bilan sécurité — ${month}`, {
+      preheader: `État de vos ${rows.length} site(s) surveillé(s) ce mois-ci.`,
+      title: `Votre bilan sécurité de ${month}`,
+      intro: `Bonjour,<br>Voici l'état de vos ${rows.length} site(s) surveillé(s) :`,
+      body: table,
+      button: { label: 'Ouvrir mon tableau de bord', url: `${env.APP_URL}/compte` },
+    }).catch(console.error);
   }
 }
 
