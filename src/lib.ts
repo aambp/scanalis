@@ -5,6 +5,8 @@ export type Env = {
   FREE_CREDITS: string;
   ADMIN_EMAILS?: string;
   RESEND_API_KEY?: string;
+  EMAIL?: { send(m: any): Promise<{ messageId: string }> };
+  MAIL_FROM_ADDR?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   TURNSTILE_SITEKEY?: string;

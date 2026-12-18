@@ -6,13 +6,15 @@
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "scanalis.amn-conseil.fr", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "scanalis", "database_id": "ed4536b8-5f14-4c65-bde2-4aebc8f4f214", "migrations_dir": "migrations" }],
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@amn-conseil.fr"] }],
   "observability": { "enabled": true },
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
     "APP_URL": "https://scanalis.amn-conseil.fr",
     "MAIL_FROM": "Scanalis <no-reply@amn-conseil.fr>",
     "FREE_CREDITS": "3",
-    "ADMIN_EMAILS": "aam@amn-conseil.fr"
+    "ADMIN_EMAILS": "aam@amn-conseil.fr",
+    "MAIL_FROM_ADDR": "no-reply@amn-conseil.fr"
   }
   // Secrets : RESEND_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, TURNSTILE_SECRET (optionnel), TURNSTILE_SITEKEY (optionnel)
 }
