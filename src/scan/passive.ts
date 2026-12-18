@@ -98,12 +98,25 @@ export async function passiveScan(hostname: string, log: Log = noop): Promise<Sc
     const r = await fetch(`http://${hostname}/`, { redirect: 'manual', headers: { 'user-agent': UA }, signal: T(8000) });
     const loc = r.headers.get('location') ?? '';
     const ok = r.status >= 300 && r.status < 400 && loc.startsWith('https://');
-    checks.push({
-      id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10,
-      status: ok ? 'pass' : 'fail',
-      detail: ok ? `HTTP redirige vers ${loc.slice(0, 80)}` : `HTTP ne redirige pas vers HTTPS (statut ${r.status}).`,
-      fix: ok ? undefined : '# nginx\nserver { listen 80; server_name ' + hostname + '; return 301 https://$host$request_uri; }',
-    });
+    const behindCf = /cloudflare/i.test(r.headers.get('server') ?? '') || r.headers.has('cf-ray')
+      || /cloudflare/i.test(headers?.get('server') ?? '');
+    // 520-527 / 530 : erreur entre Cloudflare et l'origine (ou requête Worker -> même zone), pas une absence de redirection
+    const cfEdgeError = (r.status >= 520 && r.status <= 527) || r.status === 530;
+    if (!ok && cfEdgeError) {
+      checks.push({
+        id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10, status: 'info',
+        detail: `Test non concluant : erreur Cloudflare ${r.status} sur le port 80. Vérifier « Always Use HTTPS » (SSL/TLS → Edge Certificates).`,
+      });
+    } else {
+      checks.push({
+        id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10,
+        status: ok ? 'pass' : 'fail',
+        detail: ok ? `HTTP redirige vers ${loc.slice(0, 80)}` : `HTTP ne redirige pas vers HTTPS (statut ${r.status}).`,
+        fix: ok ? undefined : behindCf
+          ? '# Cloudflare\nSSL/TLS → Edge Certificates → Always Use HTTPS : On'
+          : '# nginx\nserver { listen 80; server_name ' + hostname + '; return 301 https://$host$request_uri; }',
+      });
+    }
   } catch {
     checks.push({ id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10, status: 'info', detail: 'Port 80 fermé ou injoignable (acceptable si HSTS est en place).' });
   }
