@@ -4,14 +4,14 @@ import { consumeMagicLink, currentUser, logout, requestMagicLink, verifyTurnstil
 import { balance, debitAndCreateScan, refundScan } from './credits';
 import { doh, txtValues } from './dns';
 import { normalizeHost } from './guard';
-import { COSTS, type Env, type User, isAdmin, now, randomToken, uuid } from './lib';
+import { COSTS, type Env, type User, isAdmin, now, randomToken, sha256, uuid } from './lib';
 import { adminRoutes } from './admin';
 import { runActiveScan, runUserScan } from './runscan';
 import { ndjson } from './stream';
 import { cgu, confidentialite, mentions } from './legal';
 import { DOCS, helpIndex, helpPage } from './help';
 import { runA11y } from './a11y';
-import { exposure } from './exposure';
+import { exposure, exposureAdvice } from './exposure';
 import { INFRA_COST, infraChecks, mapIp, normalizeIp, runInfra } from './infra';
 import { isPrivateIp } from './guard';
 import { isProUser } from './pro';
@@ -68,6 +68,20 @@ app.get('/favicon.svg', (c) => c.body(String(LOGO).replace('<svg ', '<svg xmlns=
 app.get('/api/exposure', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   return c.json(await exposure(c.req.raw));
+});
+
+app.post('/api/exposure/ai', async (c) => {
+  if (!c.env.AI) return c.json({ error: 'IA indisponible.' }, 503);
+  const ipHash = await sha256((c.req.header('cf-connecting-ip') ?? 'x') + ':expo-ai');
+  const n = await c.env.DB.prepare(`SELECT COUNT(*) n FROM anon_scans WHERE ip_hash=? AND hostname='expo-ai' AND created_at > ?`).bind(ipHash, now() - 86400_000).first<{ n: number }>();
+  if ((n?.n ?? 0) >= 5) return c.json({ error: 'Limite de 5 conseils IA par jour atteinte.' }, 429);
+  const body: any = await c.req.json().catch(() => ({}));
+  try {
+    const text = await exposureAdvice(c.env, c.req.raw, !!body.rtcLeak);
+    if (!text) throw new Error('vide');
+    await c.env.DB.prepare(`INSERT INTO anon_scans (ip_hash, hostname, created_at) VALUES (?, 'expo-ai', ?)`).bind(ipHash, now()).run();
+    return c.json({ text });
+  } catch (e) { console.error('expo-ai', e); return c.json({ error: 'L\'IA n\'a pas pu répondre, réessayez.' }, 502); }
 });
 
 app.get('/', (c) => {

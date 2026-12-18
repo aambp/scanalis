@@ -21,5 +21,37 @@ export async function exposure(req: Request) {
   out.ports = (db.ports ?? []).map((p: number) => ({ port: p, label: RISKY[p] ?? 'service' }));
   out.vulns = (db.vulns ?? []).length;
   out.blacklists = (bl as (string | null)[]).filter(Boolean);
+  out.boxHelp = boxHelp(out.org);
   return out;
+}
+
+const BOX: [RegExp, string][] = [
+  [/free|proxad/i, 'Freebox : mafreebox.freebox.fr → Paramètres de la Freebox → Mode avancé → Gestion des ports (et désactiver « Accès à distance » si inutile)'],
+  [/orange|france telecom/i, 'Livebox : 192.168.1.1 → Paramètres avancés → Réseau → NAT/PAT (et UPnP)'],
+  [/sfr|numericable/i, 'Box SFR : 192.168.1.1 → Réseau v4 → NAT / Translation de ports'],
+  [/bouygues/i, 'Bbox : mabbox.bytel.fr → Services de la box → Redirection de ports (et UPnP)'],
+];
+export const boxHelp = (org?: string) => BOX.find(([re]) => re.test(org ?? ''))?.[1] ?? 'Interface de votre box (souvent 192.168.1.1) → rubrique NAT / Redirection de ports / UPnP';
+
+export async function exposureAdvice(env: any, req: Request, rtcLeak: boolean): Promise<string> {
+  const x = await exposure(req);
+  const prompt = `Diagnostic de la connexion Internet d'un particulier ou d'une TPE française :
+- Opérateur : ${x.org ?? 'inconnu'} (${x.country ?? '?'})
+- IP masquée par un VPN : ${x.masked ? 'oui' : 'non'}
+- Ports ouverts vus depuis Internet : ${x.ports.length ? x.ports.map((p: any) => p.port + ' (' + p.label + ')').join(', ') : 'aucun'}
+- CVE connues sur l'IP : ${x.vulns}
+- Listes noires : ${x.blacklists.length ? x.blacklists.join(', ') : 'aucune'}
+- Fuite WebRTC : ${rtcLeak ? 'oui' : 'non'}
+- Aide box : ${boxHelp(x.org)}
+
+Donne en français des conseils concrets et priorisés, pour un non-spécialiste :
+1) **En bref** : le niveau de risque réel en 2 phrases (ne pas dramatiser : une IP visible est normale sans VPN).
+2) **À faire maintenant** : étapes numérotées et précises (chemins dans l'interface de la box de cet opérateur, quoi désactiver). Si des ports 80/443 sont ouverts, distinguer le cas « vous hébergez volontairement un site ou un NAS » (le protéger : HTTPS, mots de passe forts, mises à jour, accès restreint, ou tunnel type Cloudflare Tunnel) du cas « vous ne savez pas pourquoi » (fermer la redirection et l'UPnP).
+3) **Pour aller plus loin** : VPN si besoin de confidentialité, mises à jour, 2FA.
+Format : titres courts en **gras**, listes numérotées. 230 mots maximum. N'invente rien.`;
+  const out: any = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+    messages: [{ role: 'system', content: 'Tu es un expert en cybersécurité qui conseille des particuliers et des TPE françaises. Concret, exact, rassurant mais honnête.' }, { role: 'user', content: prompt }],
+    max_tokens: 700,
+  });
+  return String(out?.response ?? '').trim();
 }
