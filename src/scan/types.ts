@@ -21,6 +21,7 @@ export type ScanResult = {
   tech?: { name: string; version?: string }[];
   deep?: boolean;
   infra?: import('../infra').Infra;
+  ipOnly?: boolean;
 };
 
 export const CATEGORY_LABEL: Record<Category, string> = {

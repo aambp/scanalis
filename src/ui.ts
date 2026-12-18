@@ -157,6 +157,7 @@ footer{color:var(--mut);font-size:13px;padding:28px 0;border-top:1px solid var(-
 .row>.ai-out{flex-basis:100%}
 .ipc{font-weight:700;color:var(--a2)}.hchip{display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:8px;background:var(--tabs);border:1px solid var(--line);font-size:12px;white-space:nowrap}.hchip b{color:var(--a);font:700 10px var(--mono);margin-left:4px}
 table.infra td{vertical-align:top}.kc b{color:var(--bad)}.kh b{color:#ff8a3d}.km b{color:var(--warn)}.kl b{color:var(--ok)}
+details.shr summary{list-style:none;cursor:pointer}details.shr summary::-webkit-details-marker{display:none}details.shr div{max-width:260px;margin-top:6px}
 .cover{display:none}
 @media print{html,body{background:#fff!important;color:#14203b}body:before{display:none}header,footer,.noprint,#ov{display:none!important}
 .card{background:#fff;box-shadow:none;border:1px solid #dde3ee;animation:none;break-inside:avoid;backdrop-filter:none}main{animation:none}.mut,.chk .body p{color:#555}pre{background:#f3f5f9;color:#14203b}
@@ -209,7 +210,7 @@ export function layout(title: string, body: H, o: LayoutOpts = {}) {
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("sc-theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#15254a">${CSS}
 ${o.sitekey ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}</head><body>
 <header><div class="wrap nav"><a class="brand" href="/">${LOGO}<span>Cyber<b class="acc">alis</b><i>Radar de sécurité</i></span></a>
-<nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/parc', 'Parc', 'parc', 'hide-m', ICON.shield)}${nl('/comparer', 'Comparer', 'comparer', 'hide-m', ICON.radar)}${nl('/domaines', 'Domaines', 'domaines', '', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}` : html`${nl('/#fonctions', 'Fonctions', '', 'hide-m', ICON.grid)}${nl('/#tarifs', 'Tarifs', '', '', ICON.coin)}${nl('/api', 'API', '', 'hide-m', ICON.code)}`}</nav>
+<nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/parc', 'Parc', 'parc', 'hide-m', ICON.shield)}${nl('/comparer', 'Comparer', 'comparer', 'hide-m', ICON.radar)}${nl('/ip', 'IP', 'ip', 'hide-m', ICON.code)}${nl('/domaines', 'Domaines', 'domaines', '', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}` : html`${nl('/#fonctions', 'Fonctions', '', 'hide-m', ICON.grid)}${nl('/#tarifs', 'Tarifs', '', '', ICON.coin)}${nl('/api', 'API', '', 'hide-m', ICON.code)}`}</nav>
 <span class="sp"></span>
 <button class="iconbtn" id="theme" type="button" title="Thème clair / sombre" aria-label="Changer de thème"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
 ${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/compte#credits"><span class="dot"></span>${o.admin ? '∞ Illimité' : `${o.balance ?? 0} crédit${(o.balance ?? 0) > 1 ? 's' : ''}`}</a>
@@ -290,11 +291,11 @@ export function report(r: ScanResult, meta: { date: number; shareUrl?: string; o
 <div class="card"><div class="row" style="gap:28px;align-items:center">${ring(r.grade, r.score)}
 <div style="flex:1;min-width:240px"><div class="k">Rapport de sécurité</div><h1 style="font-size:36px;margin:4px 0 12px">${r.hostname}</h1>
 <div class="row small" style="gap:8px"><span class="st fail">${counts.fail} critique${counts.fail > 1 ? 's' : ''}</span><span class="st warn">${counts.warn} à améliorer</span><span class="st pass">${counts.pass} conforme${counts.pass > 1 ? 's' : ''}</span></div>
-<div class="mut small" style="margin-top:10px">Analyse ${r.deep ? 'approfondie' : 'passive'} du ${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} · ${(r.durationMs / 1000).toFixed(1)} s</div></div>
+<div class="mut small" style="margin-top:10px">Analyse ${r.deep ? 'approfondie' : r.ipOnly ? 'IP' : 'passive'} du ${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} · ${(r.durationMs / 1000).toFixed(1)} s</div></div>
 ${meta.owner ? html`<div class="noprint" style="display:flex;flex-direction:column;gap:8px;min-width:200px">
 <button class="btn sec" onclick="print()">Exporter en PDF</button>
 ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writeText('${meta.shareUrl}');toast('Lien de partage copié')">${ICON.share} Copier le lien</button>` : html`<form method="post" action="/scan/${meta.scanId}/partage"><button class="btn sec" style="width:100%">${ICON.share} Créer un lien de partage</button></form>`}
-${r.infra ? '' : html`<form method="post" action="/scan/${meta.scanId}/infra" data-wait><button class="btn sec" style="width:100%">Cartographie IP &amp; hôtes</button></form>`}
+${r.infra || r.ipOnly ? '' : html`<form method="post" action="/scan/${meta.scanId}/infra" data-wait><button class="btn sec" style="width:100%">Cartographie IP &amp; hôtes</button></form>`}
 ${r.checks.some((c) => c.category === 'a11y') ? '' : html`<form method="post" action="/scan/${meta.scanId}/a11y" data-wait><button class="btn sec" style="width:100%">Audit accessibilité RGAA</button></form>`}
 <form method="post" action="/badge"><input type="hidden" name="host" value="${r.hostname}"><button class="btn sec" style="width:100%">Badge pour mon site</button></form>
 <form method="post" action="/scan" data-scan><input type="hidden" name="host" value="${r.hostname}"><input type="hidden" name="kind" value="passive"><button class="btn" style="width:100%">Relancer</button></form>
@@ -314,12 +315,13 @@ function infraTable(inf: Infra) {
   return html`<div class="card" id="infra"><div class="k">Cartographie</div><h2 style="margin-top:4px">IP et hôtes associés au domaine</h2>
 <div class="grid4" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:18px">${k(inf.ips.length, 'adresses IP')}${k(inf.ips.reduce((a, e) => a + e.hosts.length, 0), 'hôtes')}${k(inf.subdomains.length, 'sous-domaines')}
 ${k(cnt('critique'), 'CVE critiques', 'kc')}${k(cnt('haute'), 'CVE hautes', 'kh')}${k(cnt('moyenne'), 'CVE moyennes', 'km')}${k(cnt('basse'), 'CVE basses', 'kl')}${k(acc, 'CVSS cumulé')}</div>
-<div class="tbl"><table class="infra"><tr><th>IP / réseau</th><th>Hôtes (type)</th><th>Pays</th><th>Organisation</th><th>Ports</th><th>CVE</th><th>Responsable</th></tr>
+<div class="tbl"><table class="infra"><tr><th>IP / réseau</th><th>Hôtes (type)</th><th>Pays</th><th>Organisation</th><th>Ports</th><th>CVE</th><th>IP partagée</th><th>Responsable</th></tr>
 ${inf.ips.map((e) => { const c = (x: string) => e.vulns.filter((v) => sev(v.cvss) === x).length; return html`<tr><td><code class="ipc">${e.ip}</code>${e.network ? html`<div class="mut small">${e.network}</div>` : ''}${e.ptr ? html`<div class="mut small">↩ ${e.ptr}</div>` : ''}</td>
 <td>${e.hosts.slice(0, 3).map((h) => html`<span class="hchip">${h.name} <b>${h.type === 'SUB' ? 'sous-dom.' : h.type}</b></span>`)}${e.hosts.length > 3 ? html`<span class="mut small">+${e.hosts.length - 3}</span>` : ''}</td>
 <td style="font-size:20px" title="${e.country ?? ''}">${flag(e.country)}</td><td class="small">${e.org ?? '—'}</td>
 <td class="small">${e.ports.length ? e.ports.slice(0, 8).join(', ') : html`<span class="mut">—</span>`}</td>
 <td style="white-space:nowrap">${e.vulns.length ? ['critique', 'haute', 'moyenne', 'basse'].filter((x) => c(x)).map((x) => html`<span class="st ${SEVC[x]}" style="min-width:0;margin-right:4px" title="${x}">${c(x)} ${x.slice(0, 4)}.</span>`) : html`<span class="st pass" style="min-width:0">0</span>`}</td>
+<td>${(e.shared ?? []).length ? html`<details class="shr"><summary><span class="st warn" style="min-width:0">${e.shared!.length} site(s)</span></summary><div class="small mut">${e.shared!.join(', ')}</div></details>` : html`<span class="mut small">Dédiée</span>`}</td>
 <td>${e.owner === 'client' ? html`<span class="st warn" style="min-width:0">Vous</span>` : html`<span class="st info" style="min-width:0">Fournisseur</span>`}</td></tr>`; })}</table></div>
 <p class="mut small" style="margin-top:12px">Sources : DNS publics, journaux Certificate Transparency, registres RIR (RDAP), Shodan InternetDB. Les CVE sont déduites des versions annoncées par les services et peuvent inclure des faux positifs.</p></div>`;
 }

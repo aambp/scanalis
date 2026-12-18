@@ -23,6 +23,7 @@ describe('cartographie IP', () => {
       }
       if (url.hostname === 'crt.sh') return new Response(JSON.stringify([{ name_value: 'dev.exemple.fr\n*.exemple.fr' }]));
       if (url.hostname === 'rdap.org') return new Response(JSON.stringify({ country: 'DE', name: 'IONOS-NET', startAddress: '217.160.0.0', endAddress: '217.160.0.255' }));
+      if (url.hostname === 'internetdb.shodan.io' && url.pathname.endsWith('217.160.0.92')) return new Response(JSON.stringify({ ports: [80, 443], vulns: [], tags: [], hostnames: ['exemple.fr', 'boulangerie-dupont.fr', 'www.garage-martin.com'] }));
       if (url.hostname === 'internetdb.shodan.io') return url.pathname.endsWith('217.160.0.93') ? new Response(JSON.stringify({ ports: [22, 443, 3306], vulns: ['CVE-2023-1'], tags: [] })) : new Response('{}', { status: 404 });
       if (url.hostname === 'cvedb.shodan.io') return new Response(JSON.stringify({ cvss_v3: 7.5 }));
       return new Response('', { status: 404 });
@@ -37,5 +38,7 @@ describe('cartographie IP', () => {
     expect(cs.find((c) => c.id === 'infra-ports')!.status).toBe('fail');
     expect(cs.find((c) => c.id === 'infra-cves')!.status).toBe('fail');
     expect(cs.find((c) => c.id === 'infra-subs')!.status).toBe('warn');
+    expect(inf.ips.find((e) => e.ip === '217.160.0.92')!.shared).toEqual(['boulangerie-dupont.fr', 'garage-martin.com']);
+    expect(cs.find((c) => c.id === 'infra-shared')!.status).toBe('warn');
   });
 });

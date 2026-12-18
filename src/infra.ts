@@ -13,7 +13,7 @@ export type HostRef = { name: string; type: 'A' | 'AAAA' | 'NS' | 'MX' | 'SUB' }
 export type Vuln = { id: string; cvss: number | null };
 export type IpInfo = {
   ip: string; hosts: HostRef[]; owner: 'client' | 'fournisseur'; ptr?: string;
-  country?: string; org?: string; network?: string; ports: number[]; vulns: Vuln[]; tags: string[];
+  country?: string; org?: string; network?: string; ports: number[]; vulns: Vuln[]; tags: string[]; shared?: string[];
 };
 export type Infra = { ips: IpInfo[]; subdomains: string[]; generatedAt: number };
 
@@ -55,13 +55,13 @@ async function rdap(ip: string): Promise<Partial<IpInfo>> {
   } catch { return {}; }
 }
 
-async function internetdb(ip: string): Promise<{ ports: number[]; vulns: string[]; tags: string[] }> {
+async function internetdb(ip: string): Promise<{ ports: number[]; vulns: string[]; tags: string[]; hostnames: string[] }> {
   try {
     const r = await fetch(`https://internetdb.shodan.io/${ip}`, { signal: T(8000), headers: { 'user-agent': UA } });
-    if (!r.ok) return { ports: [], vulns: [], tags: [] };
+    if (!r.ok) return { ports: [], vulns: [], tags: [], hostnames: [] };
     const j: any = await r.json();
-    return { ports: j.ports ?? [], vulns: j.vulns ?? [], tags: j.tags ?? [] };
-  } catch { return { ports: [], vulns: [], tags: [] }; }
+    return { ports: j.ports ?? [], vulns: j.vulns ?? [], tags: j.tags ?? [], hostnames: j.hostnames ?? [] };
+  } catch { return { ports: [], vulns: [], tags: [], hostnames: [] }; }
 }
 
 async function cvss(id: string): Promise<number | null> {
@@ -71,6 +71,11 @@ async function cvss(id: string): Promise<number | null> {
     const j: any = await r.json();
     return typeof j.cvss_v3 === 'number' ? j.cvss_v3 : typeof j.cvss === 'number' ? j.cvss : null;
   } catch { return null; }
+}
+
+/** Autres domaines vus sur la même IP (hébergement mutualisé), hors domaine du client. */
+function sharedDomains(hostnames: string[], zone: string) {
+  return [...new Set(hostnames.map((h) => zoneOf(h.toLowerCase())))].filter((d) => d && d !== zone && !/\.(arpa|local)$/.test(d)).slice(0, 50);
 }
 
 export const sev = (s: number | null) => (s == null ? 'info' : s >= 9 ? 'critique' : s >= 7 ? 'haute' : s >= 4 ? 'moyenne' : 'basse');
@@ -99,7 +104,7 @@ export async function mapInfra(hostname: string): Promise<Infra> {
   const ips = [...byIp.values()].slice(0, 25);
   await Promise.all(ips.map(async (e) => {
     const [info, db, ptr] = await Promise.all([rdap(e.ip), internetdb(e.ip), doh(reverseName(e.ip), 'PTR').then((r) => r.answers.find((a) => a.type === 12)?.data.replace(/\.$/, '')).catch(() => undefined)]);
-    Object.assign(e, info, { ptr, ports: db.ports, tags: db.tags, vulns: db.vulns.slice(0, 40).map((id) => ({ id, cvss: null })) });
+    Object.assign(e, info, { ptr, ports: db.ports, tags: db.tags, vulns: db.vulns.slice(0, 40).map((id) => ({ id, cvss: null })), shared: sharedDomains(db.hostnames, zone) });
   }));
   const allCves = [...new Set(ips.flatMap((e) => e.vulns.map((v) => v.id)))].slice(0, 40);
   const scores = new Map(await Promise.all(allCves.map(async (id) => [id, await cvss(id)] as const)));
@@ -129,10 +134,35 @@ export function infraChecks(inf: Infra): Check[] {
       detail: sens.length ? `Visibles publiquement : ${sens.slice(0, 8).join(', ')}. Les environnements de test ou d'administration attirent les attaquants.` : 'Aucun sous-domaine de test ou d\'administration visible dans les journaux de certificats.',
       fix: sens.length ? 'Protéger ces environnements (authentification, filtrage IP, Cloudflare Access) ou les retirer d\'Internet.' : undefined },
   ];
+  const sharedOwn = own.filter((e) => (e.shared ?? []).length);
+  if (own.length) out.push({ id: 'infra-shared', category: 'infra', title: 'IP partagée (hébergement mutualisé)', weight: 3,
+    status: sharedOwn.length ? 'warn' : 'pass',
+    detail: sharedOwn.length ? sharedOwn.map((e) => `${e.ip} héberge aussi ${e.shared!.length} autre(s) domaine(s) : ${e.shared!.slice(0, 6).join(', ')}${e.shared!.length > 6 ? '…' : ''}`).join(' · ') + '. Un voisin piraté ou listé comme spammeur peut affecter votre réputation et votre disponibilité.'
+      : 'Aucun autre domaine connu sur vos adresses IP : IP dédiée ou voisinage non référencé.',
+    fix: sharedOwn.length ? 'Pour un site sensible (e-commerce, données clients), envisager une IP dédiée ou un VPS ; sinon, surveiller la réputation de l\'IP (listes noires).' : undefined });
   if (prov.some((e) => e.vulns.length)) out.push({ id: 'infra-providers', category: 'infra', title: 'Infrastructure de vos fournisseurs', weight: 0, status: 'info',
     detail: `${prov.filter((e) => e.vulns.length).length} serveur(s) de vos fournisseurs (DNS, e-mail) ont des CVE référencées : leur correction relève du fournisseur, pas de vous.` });
   return out;
 }
+
+/** Analyse d'une adresse IP seule (saisie par l'utilisateur). */
+export async function mapIp(ip: string): Promise<Infra> {
+  const e: IpInfo = { ip, hosts: [], owner: 'client', ports: [], vulns: [], tags: [] };
+  const [info, db, ptr] = await Promise.all([rdap(ip), internetdb(ip), doh(reverseName(ip), 'PTR').then((r) => r.answers.find((a) => a.type === 12)?.data.replace(/\.$/, '')).catch(() => undefined)]);
+  const ptrZone = ptr ? zoneOf(ptr) : '';
+  Object.assign(e, info, { ptr, ports: db.ports, tags: db.tags, vulns: db.vulns.slice(0, 40).map((id) => ({ id, cvss: null })), shared: sharedDomains(db.hostnames, ptrZone) });
+  if (ptr) e.hosts.push({ name: ptr, type: 'A' });
+  const scores = new Map(await Promise.all(e.vulns.map(async (v) => [v.id, await cvss(v.id)] as const)));
+  for (const v of e.vulns) v.cvss = scores.get(v.id) ?? null;
+  return { ips: [e], subdomains: [], generatedAt: now() };
+}
+
+export const normalizeIp = (s: string) => {
+  const v = s.trim();
+  if (/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(v)) return v;
+  if (/^[0-9a-f:]+$/i.test(v) && v.includes(':') && v.length <= 39) return v.toLowerCase();
+  return null;
+};
 
 /** Ajoute la cartographie au rapport (2 crédits, gratuit Pro/admin). */
 export async function runInfra(env: Env, u: User, scanId: string): Promise<{ ok: boolean; message: string }> {
