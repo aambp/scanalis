@@ -25,7 +25,7 @@ export function emailHtml(env: Env, m: MailContent) {
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
     <td style="vertical-align:middle"><img src="${logo}" width="40" height="40" alt="" style="display:block;border:0"></td>
     <td style="vertical-align:middle;padding-left:12px"><div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:-.3px">Cyber<span style="color:#2ad4c0">alis</span></div>
-    <div style="font-size:10px;font-weight:700;color:#2ad4c0;letter-spacing:2px;text-transform:uppercase;margin-top:2px">Sécurité web · by AMN</div></td>
+    <div style="font-size:10px;font-weight:700;color:#2ad4c0;letter-spacing:2px;text-transform:uppercase;margin-top:2px">Radar de sécurité web</div></td>
   </tr></table>
 </td></tr>
 <tr><td style="background:${accent};height:3px;line-height:3px;font-size:0">&nbsp;</td></tr>

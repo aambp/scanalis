@@ -29,7 +29,7 @@ const app = new Hono<App>();
 // Ancien nom : scanalis.amn-conseil.fr redirige vers cyberalis (sauf webhooks, rappels moteur, API et badges déjà intégrés)
 app.use('*', async (c, next) => {
   const u = new URL(c.req.url);
-  if (u.hostname === 'scanalis.amn-conseil.fr' && !/^\/(stripe\/|internal\/|api\/v1|badge\/)/.test(u.pathname))
+  if (u.hostname === 'scanalis.amn-conseil.fr' && !c.env.APP_URL.includes(u.hostname) && !/^\/(stripe\/|internal\/|api\/v1|badge\/)/.test(u.pathname))
     return c.redirect(`${c.env.APP_URL}${u.pathname}${u.search}`, 301);
   await next();
 });
