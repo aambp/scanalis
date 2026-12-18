@@ -6,7 +6,10 @@ import { doh, txtValues } from './dns';
 import { normalizeHost } from './guard';
 import { COSTS, type Env, type User, isAdmin, now, randomToken, uuid } from './lib';
 import { adminRoutes } from './admin';
-import { runUserScan } from './runscan';
+import { runActiveScan, runUserScan } from './runscan';
+import { checkOwnership } from './ownership';
+import { engineCallback, reapStaleEngineScans } from './engine';
+export { Engine } from './engine';
 import { captureRef, growthRoutes, historyChart, REFERRAL_BONUS, referralCode, validWebhook } from './growth';
 import { runMonitors } from './monitor';
 import { passiveScan, ScanError } from './scan/passive';
@@ -114,7 +117,11 @@ app.post('/scan', async (c) => {
     return page(c, 'Analyse', msg('Vérification anti-robot échouée.', true), 400);
   const host = normalizeHost(String(f.host ?? ''));
   if (!host) return flash(c, '/compte', 'Nom de domaine invalide (ex. : mon-site.fr).', false);
-  if (f.kind === 'active') return page(c, 'Analyse', msg('L\'analyse approfondie arrive très bientôt.', true), 400);
+  if (f.kind === 'active') {
+    const a = await runActiveScan(c.env, u, host);
+    if (a.ok) return c.redirect(`/scan/${a.scanId}`, 303);
+    return flash(c, a.code === 'unverified' ? '/domaines' : '/compte', a.message, false);
+  }
   const r2 = await runUserScan(c.env, u, host);
   if (r2.ok) return c.redirect(`/scan/${r2.scanId}`, 303);
   if (r2.code === 'credits') return page(c, 'Crédits insuffisants', html`${msg('Crédits insuffisants : rechargez pour continuer.', true)}${pricing(true)}`, 402);
@@ -123,8 +130,17 @@ app.post('/scan', async (c) => {
 
 app.get('/scan/:id', async (c) => {
   const r = needUser(c); if (r) return r;
-  const s = await c.env.DB.prepare(`SELECT * FROM scans WHERE id=? AND user_id=? AND status='done'`).bind(c.req.param('id'), c.get('user')!.id).first<any>();
-  if (!s) return page(c, 'Introuvable', msg('Rapport introuvable.', true), 404);
+  const s = await c.env.DB.prepare(`SELECT * FROM scans WHERE id=? AND user_id=?`).bind(c.req.param('id'), c.get('user')!.id).first<any>();
+  if (!s || s.status === 'failed') return page(c, 'Introuvable', msg(s ? `Analyse échouée : ${s.error ?? ''} (crédits remboursés).` : 'Rapport introuvable.', true), 404);
+  if (s.status !== 'done') {
+    c.header('Refresh', '6');
+    const mins = Math.max(0, Math.round((Date.now() - s.created_at) / 60000));
+    return page(c, 'Analyse approfondie en cours', html`<div class="card" style="text-align:center;padding:40px">
+<div class="radar" style="border-color:color-mix(in srgb,var(--a) 50%,transparent)"><i class="sweep"></i><i class="blip b1"></i><i class="blip b2"></i><i class="blip b3"></i></div>
+<h1 style="font-size:28px">Analyse approfondie de ${s.hostname}</h1>
+<p class="mut">TLS complet, ports exposés, fichiers sensibles et vulnérabilités connues. Comptez 3 à 6 minutes${mins ? ` (démarrée il y a ${mins} min)` : ''}.<br>Vous pouvez fermer cette page : le rapport apparaîtra dans votre historique.</p>
+<div class="bar" style="max-width:420px;margin:18px auto 0"><i style="width:${Math.min(95, 8 + mins * 18)}%"></i></div></div>`);
+  }
   const res = JSON.parse(s.result_json) as ScanResult;
   const hist = await historyChart(c.env, s.user_id, s.hostname, s.id);
   return page(c, `Rapport ${s.hostname}`, html`${report(res, { date: s.created_at, owner: true, scanId: s.id, shareUrl: s.share_token ? `${c.env.APP_URL}/r/${s.share_token}` : undefined })}${hist}`);
@@ -172,7 +188,9 @@ app.get('/domaines', async (c) => {
 <p class="mut">L'analyse approfondie (TLS complet, ports, fichiers sensibles) n'est possible que sur un domaine dont vous prouvez la propriété.</p>
 <form method="post" action="/domaines" class="row"><input type="text" name="host" placeholder="mon-site.fr" required><button class="btn">Ajouter</button></form></div>
 ${ds.results.map((d) => html`<div class="card"><h2>${d.hostname} ${d.verified_at ? html`<span class="st pass">Vérifié</span>` : html`<span class="st warn">À vérifier</span>`}</h2>
-${d.verified_at ? html`<button class="btn" disabled>Analyse approfondie (${COSTS.active} crédits) — bientôt</button>` : html`
+${d.verified_at ? html`<form method="post" action="/scan" data-scan><input type="hidden" name="host" value="${d.hostname}"><input type="hidden" name="kind" value="active">
+<button class="btn">Lancer l'analyse approfondie${isAdmin(c.env, c.get('user')!.email) ? '' : ` (${COSTS.active} crédits)`}</button></form>
+<p class="mut small" style="margin-top:8px">TLS complet, 100 ports courants, ${'25'} emplacements sensibles (.git, .env, sauvegardes…), modèles nuclei non intrusifs. 3 à 6 minutes.</p>` : html`
 <p>Ajoutez <b>l'une</b> de ces deux preuves, puis cliquez sur Vérifier :</p>
 <p class="mut small">1. Enregistrement DNS TXT</p><pre>_scanalis.${d.hostname}  TXT  "scanalis-verify=${d.verify_token}"</pre>
 <p class="mut small">2. Fichier https://${d.hostname}/.well-known/scanalis-verify.txt contenant :</p><pre>scanalis-verify=${d.verify_token}</pre>
@@ -188,16 +206,6 @@ app.post('/domaines', async (c) => {
   return c.redirect('/domaines', 303);
 });
 
-export async function checkOwnership(host: string, token: string): Promise<boolean> {
-  const expected = `scanalis-verify=${token}`;
-  try { if (txtValues(await doh(`_scanalis.${host}`, 'TXT')).includes(expected)) return true; } catch {}
-  try {
-    const r = await fetch(`https://${host}/.well-known/scanalis-verify.txt`, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
-    if (r.ok && (await r.text()).trim() === expected) return true;
-  } catch {}
-  return false;
-}
-
 app.post('/domaines/:id/verifier', async (c) => {
   const r = needUser(c); if (r) return r;
   const d = await c.env.DB.prepare('SELECT * FROM domains WHERE id=? AND user_id=?').bind(c.req.param('id'), c.get('user')!.id).first<any>();
@@ -212,6 +220,11 @@ app.post('/domaines/:id/verifier', async (c) => {
 // ---------- Stripe ----------
 app.route('/admin', adminRoutes(page, flash));
 app.route('/', growthRoutes(page, flash));
+
+app.post('/internal/engine/:id', async (c) => {
+  const ok = await engineCallback(c.env, c.req.param('id'), await c.req.json().catch(() => null));
+  return c.json({ ok }, ok ? 200 : 403);
+});
 
 app.post('/stripe/webhook', async (c) => {
   if (!c.env.STRIPE_WEBHOOK_SECRET) return c.text('not configured', 503);
@@ -235,5 +248,5 @@ app.onError((err, c) => { console.error(err); return page(c, 'Erreur', msg('Une 
 
 export default {
   fetch: app.fetch,
-  scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(runMonitors(env)),
+  scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(Promise.all([runMonitors(env), reapStaleEngineScans(env)])),
 };

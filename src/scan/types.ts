@@ -1,5 +1,5 @@
 export type Status = 'pass' | 'warn' | 'fail' | 'info';
-export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy';
+export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy' | 'tls' | 'ports' | 'files' | 'vulns';
 
 export type Check = {
   id: string;
@@ -19,6 +19,7 @@ export type ScanResult = {
   grade: string;
   durationMs: number;
   tech?: { name: string; version?: string }[];
+  deep?: boolean;
 };
 
 export const CATEGORY_LABEL: Record<Category, string> = {
@@ -29,4 +30,8 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   exposure: 'Exposition',
   cms: 'CMS & composants',
   privacy: 'RGPD & vie privée',
+  tls: 'TLS approfondi',
+  ports: 'Ports exposés',
+  files: 'Fichiers sensibles',
+  vulns: 'Vulnérabilités connues',
 };

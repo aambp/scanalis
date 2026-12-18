@@ -188,7 +188,7 @@ ${feat(ICON.share, 'Rapport partageable', 'Lien public et export PDF pour votre 
 ${pricing(loggedIn)}`;
 }
 
-const ORDER: Category[] = ['https', 'headers', 'cookies', 'cms', 'privacy', 'dns', 'exposure'];
+const ORDER: Category[] = ['vulns', 'files', 'ports', 'tls', 'https', 'headers', 'cookies', 'cms', 'privacy', 'dns', 'exposure'];
 const ST = { pass: 'Conforme', warn: 'À améliorer', fail: 'Critique', info: 'Info' } as const;
 const GCOL: Record<string, string> = { A: '#1f9d6b', B: '#5f9e2f', C: '#c9a21a', D: '#e07a1f', E: '#d6453d', F: '#8e1f28' };
 
@@ -208,7 +208,7 @@ export function report(r: ScanResult, meta: { date: number; shareUrl?: string; o
 <div class="card"><div class="row" style="gap:28px;align-items:center">${ring(r.grade, r.score)}
 <div style="flex:1;min-width:240px"><div class="mut small">Rapport de sécurité</div><h1 style="font-size:32px;margin:2px 0 10px">${r.hostname}</h1>
 <div class="row small" style="gap:8px"><span class="st fail">${counts.fail} critique${counts.fail > 1 ? 's' : ''}</span><span class="st warn">${counts.warn} à améliorer</span><span class="st pass">${counts.pass} conforme${counts.pass > 1 ? 's' : ''}</span></div>
-<div class="mut small" style="margin-top:10px">Analyse passive du ${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} · ${(r.durationMs / 1000).toFixed(1)} s</div></div>
+<div class="mut small" style="margin-top:10px">Analyse ${r.deep ? 'approfondie' : 'passive'} du ${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })} · ${(r.durationMs / 1000).toFixed(1)} s</div></div>
 ${meta.owner ? html`<div class="noprint" style="display:flex;flex-direction:column;gap:8px;min-width:200px">
 <button class="btn sec" onclick="print()">Exporter en PDF</button>
 ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writeText('${meta.shareUrl}');toast('Lien de partage copié')">${ICON.share} Copier le lien</button>` : html`<form method="post" action="/scan/${meta.scanId}/partage"><button class="btn sec" style="width:100%">${ICON.share} Créer un lien de partage</button></form>`}

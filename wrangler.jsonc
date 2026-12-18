@@ -7,6 +7,9 @@
   "routes": [{ "pattern": "scanalis.amn-conseil.fr", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "scanalis", "database_id": "ed4536b8-5f14-4c65-bde2-4aebc8f4f214", "migrations_dir": "migrations" }],
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@amn-conseil.fr"] }],
+  "containers": [{ "class_name": "Engine", "image": "./engine/Dockerfile", "max_instances": 5, "instance_type": "standard-1" }],
+  "durable_objects": { "bindings": [{ "class_name": "Engine", "name": "ENGINE" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Engine"] }],
   "observability": { "enabled": true },
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {

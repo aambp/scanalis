@@ -7,6 +7,7 @@ export type Env = {
   RESEND_API_KEY?: string;
   EMAIL?: { send(m: any): Promise<{ messageId: string }> };
   MAIL_FROM_ADDR?: string;
+  ENGINE?: DurableObjectNamespace;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   TURNSTILE_SITEKEY?: string;
