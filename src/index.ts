@@ -7,6 +7,7 @@ import { normalizeHost } from './guard';
 import { COSTS, type Env, type User, isAdmin, now, randomToken, uuid } from './lib';
 import { adminRoutes } from './admin';
 import { runActiveScan, runUserScan } from './runscan';
+import { ndjson } from './stream';
 import { checkOwnership } from './ownership';
 import { engineCallback, reapStaleEngineScans } from './engine';
 export { Engine } from './engine';
@@ -126,6 +127,22 @@ app.post('/scan', async (c) => {
   if (r2.ok) return c.redirect(`/scan/${r2.scanId}`, 303);
   if (r2.code === 'credits') return page(c, 'Crédits insuffisants', html`${msg('Crédits insuffisants : rechargez pour continuer.', true)}${pricing(true)}`, 402);
   return flash(c, '/compte', r2.message, false);
+});
+
+app.post('/scan/stream', async (c) => {
+  const u = c.get('user');
+  if (!u) return c.json({ t: 'error', message: 'Session expirée, reconnectez-vous.' }, 401);
+  const f = await c.req.parseBody();
+  if (!(await verifyTurnstile(c.env, f['cf-turnstile-response'] as string, c.req.header('cf-connecting-ip'))))
+    return c.json({ t: 'error', message: 'Vérification anti-robot échouée.' }, 400);
+  const host = normalizeHost(String(f.host ?? ''));
+  if (!host) return c.json({ t: 'error', message: 'Nom de domaine invalide (ex. : mon-site.fr).' }, 400);
+  return ndjson(c.executionCtx, async (log) => {
+    const r = await runUserScan(c.env, u, host, log);
+    if (r.ok) return { url: `/scan/${r.scanId}` };
+    if (r.code === 'credits') return { url: '/compte?err=' + encodeURIComponent('Crédits insuffisants : rechargez pour continuer.') + '#credits' };
+    throw new Error(r.message);
+  });
 });
 
 app.get('/scan/:id', async (c) => {

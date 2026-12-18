@@ -8,6 +8,7 @@ import { runUserScan } from './runscan';
 import { passiveScan, ScanError } from './scan/passive';
 import type { ScanResult } from './scan/types';
 import { doh } from './dns';
+import { ndjson } from './stream';
 
 type Page = (c: any, title: string, body: any, status?: number, active?: string) => Promise<Response>;
 type Flash = (c: any, path: string, m: string, ok?: boolean) => Response;
@@ -99,10 +100,46 @@ const publicScan = (id: string, r: ScanResult) => ({
   checks: r.checks.map(({ id, category, title, status, detail, fix }) => ({ id, category, title, status, detail, fix })),
 });
 
+export function teaser(host: string, r: ScanResult, freeCredits: string) {
+    const issues = r.checks.filter((x) => x.status === 'fail' || x.status === 'warn').sort((a, b) => (a.status === b.status ? b.weight - a.weight : a.status === 'fail' ? -1 : 1));
+    const shown = issues.slice(0, 3), hidden = issues.length - shown.length;
+    const col = GCOL[r.grade];
+  return html`<div class="card" style="text-align:center;padding:36px">
+<div class="mut small">Aperçu gratuit</div><h1 style="font-size:30px;margin:4px 0 16px">${host}</h1>
+<div style="display:inline-grid;place-items:center;width:110px;height:110px;border-radius:28px;background:${col};color:#fff;font-size:60px;font-weight:800;box-shadow:0 12px 40px ${col}55">${r.grade}</div>
+<p class="mut">Score ${r.score}/100 · ${issues.filter((x) => x.status === 'fail').length} point(s) critique(s) · ${issues.filter((x) => x.status === 'warn').length} à améliorer</p></div>
+<div class="card"><h2>Les problèmes les plus importants</h2>${shown.length ? shown.map((x) => html`<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><span class="st ${x.status}">${x.status === 'fail' ? 'Critique' : 'À améliorer'}</span><b>${x.title}</b></div>`) : html`<p class="mut">Aucun problème majeur. Bravo !</p>`}
+${hidden > 0 ? html`<div style="position:relative;margin-top:8px"><div style="filter:blur(5px);opacity:.6;pointer-events:none">${issues.slice(3, 6).map((x) => html`<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><span class="st ${x.status}">•••</span><b>${x.title}</b></div>`)}</div>
+<div style="position:absolute;inset:0;display:grid;place-items:center"><b>+ ${hidden} autre(s) point(s) et tous les correctifs</b></div></div>` : ''}
+<div style="text-align:center;margin-top:20px"><a class="btn" href="/connexion">Voir le rapport complet — ${freeCredits} analyses offertes</a></div></div>`;
+}
+
 export function growthRoutes(page: Page, flash: Flash) {
   const g = new Hono<AppEnv>();
 
-  // Essai gratuit sans compte (aperçu limité)
+  // Essai gratuit sans compte, en direct (NDJSON)
+  g.post('/essai/stream', async (c) => {
+    const f = await c.req.parseBody();
+    const host = normalizeHost(String(f.host ?? ''));
+    if (!host) return c.json({ t: 'error', message: 'Nom de domaine invalide (ex. : mon-site.fr).' }, 400);
+    const ipHash = await sha256((c.req.header('cf-connecting-ip') ?? 'x') + ':scanalis');
+    const n = await c.env.DB.prepare('SELECT COUNT(*) n FROM anon_scans WHERE ip_hash=? AND created_at > ?').bind(ipHash, now() - 86400_000).first<{ n: number }>();
+    if ((n?.n ?? 0) >= ANON_PER_DAY) return c.json({ t: 'error', message: `Limite de ${ANON_PER_DAY} essais gratuits par jour atteinte : créez un compte pour continuer.` }, 429);
+    const t0 = now();
+    await c.env.DB.prepare('INSERT INTO anon_scans (ip_hash, hostname, created_at) VALUES (?,?,?)').bind(ipHash, host, t0).run();
+    return ndjson(c.executionCtx, async (log) => {
+      try {
+        const r = await passiveScan(host, log);
+        const res = await page(c, `Aperçu ${host}`, teaser(host, r, c.env.FREE_CREDITS));
+        return { html: await res.text() };
+      } catch (e: any) {
+        await c.env.DB.prepare('DELETE FROM anon_scans WHERE ip_hash=? AND created_at=?').bind(ipHash, t0).run();
+        throw new Error(e instanceof ScanError ? e.message : 'Analyse impossible pour le moment.');
+      }
+    });
+  });
+
+  // Essai gratuit sans compte (repli sans JavaScript)
   g.post('/essai', async (c) => {
     const f = await c.req.parseBody();
     const host = normalizeHost(String(f.host ?? ''));
@@ -117,17 +154,7 @@ export function growthRoutes(page: Page, flash: Flash) {
       await c.env.DB.prepare('DELETE FROM anon_scans WHERE ip_hash=? AND created_at=?').bind(ipHash, t0).run(); // un échec ne consomme pas d'essai
       return flash(c, '/', e instanceof ScanError ? e.message : 'Analyse impossible pour le moment.', false);
     }
-    const issues = r.checks.filter((x) => x.status === 'fail' || x.status === 'warn').sort((a, b) => (a.status === b.status ? b.weight - a.weight : a.status === 'fail' ? -1 : 1));
-    const shown = issues.slice(0, 3), hidden = issues.length - shown.length;
-    const col = GCOL[r.grade];
-    return page(c, `Aperçu ${host}`, html`<div class="card" style="text-align:center;padding:36px">
-<div class="mut small">Aperçu gratuit</div><h1 style="font-size:30px;margin:4px 0 16px">${host}</h1>
-<div style="display:inline-grid;place-items:center;width:110px;height:110px;border-radius:28px;background:${col};color:#fff;font-size:60px;font-weight:800;box-shadow:0 12px 40px ${col}55">${r.grade}</div>
-<p class="mut">Score ${r.score}/100 · ${issues.filter((x) => x.status === 'fail').length} point(s) critique(s) · ${issues.filter((x) => x.status === 'warn').length} à améliorer</p></div>
-<div class="card"><h2>Les problèmes les plus importants</h2>${shown.length ? shown.map((x) => html`<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><span class="st ${x.status}">${x.status === 'fail' ? 'Critique' : 'À améliorer'}</span><b>${x.title}</b></div>`) : html`<p class="mut">Aucun problème majeur. Bravo !</p>`}
-${hidden > 0 ? html`<div style="position:relative;margin-top:8px"><div style="filter:blur(5px);opacity:.6;pointer-events:none">${issues.slice(3, 6).map((x) => html`<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><span class="st ${x.status}">•••</span><b>${x.title}</b></div>`)}</div>
-<div style="position:absolute;inset:0;display:grid;place-items:center"><b>+ ${hidden} autre(s) point(s) et tous les correctifs</b></div></div>` : ''}
-<div style="text-align:center;margin-top:20px"><a class="btn" href="/connexion">Voir le rapport complet — ${c.env.FREE_CREDITS} analyses offertes</a></div></div>`);
+    return page(c, `Aperçu ${host}`, teaser(host, r, c.env.FREE_CREDITS));
   });
 
   // Badge public

@@ -9,21 +9,27 @@ import type { Check, ScanResult } from './types';
 const UA = 'Scanalis/1.0 (+https://scanalis.amn-conseil.fr/bot)';
 const T = (ms: number) => AbortSignal.timeout(ms);
 
-async function assertPublic(host: string) {
+export type Log = (tag: string, msg: string, level?: 'ok' | 'warn' | 'bad' | 'dim') => void;
+const noop: Log = () => {};
+
+async function assertPublic(host: string, log: Log = noop) {
   const [a, aaaa] = await Promise.all([doh(host, 'A'), doh(host, 'AAAA')]);
   const ips = [...a.answers, ...aaaa.answers].filter((x) => x.type === 1 || x.type === 28).map((x) => x.data);
   if (!ips.length) throw new ScanError('Le domaine ne résout vers aucune adresse IP.');
   if (ips.some(isPrivateIp)) throw new ScanError('Le domaine pointe vers une adresse privée ou réservée.');
+  log('DNS', `${host} → ${ips.slice(0, 4).join(', ')}${ips.length > 4 ? ` (+${ips.length - 4})` : ''}`, 'ok');
 }
 
 export class ScanError extends Error {}
 
-async function fetchFollow(url: string, maxHops = 5) {
+async function fetchFollow(url: string, maxHops = 5, log: Log = noop) {
   let cur = url;
   for (let i = 0; i <= maxHops; i++) {
     const host = new URL(cur).hostname;
-    await assertPublic(host);
+    if (i) await assertPublic(host, log);
+    const t = Date.now();
     const r = await fetch(cur, { redirect: 'manual', headers: { 'user-agent': UA }, signal: T(10000) });
+    log('HTTP', `GET ${cur} → ${r.status} ${r.statusText || ''} (${Date.now() - t} ms)`, r.status < 400 ? 'ok' : 'warn');
     const loc = r.headers.get('location');
     if (r.status >= 300 && r.status < 400 && loc) {
       cur = new URL(loc, cur).toString();
@@ -53,9 +59,10 @@ async function certDays(host: string): Promise<{ days: number | null; source: st
   }
 }
 
-export async function passiveScan(hostname: string): Promise<ScanResult> {
+export async function passiveScan(hostname: string, log: Log = noop): Promise<ScanResult> {
   const t0 = Date.now();
-  await assertPublic(hostname);
+  log('INIT', `cible ${hostname} · analyse passive · user-agent ${UA}`, 'dim');
+  await assertPublic(hostname, log);
   const checks: Check[] = [];
 
   // HTTPS + page finale
@@ -63,10 +70,13 @@ export async function passiveScan(hostname: string): Promise<ScanResult> {
   let headers: Headers | null = null;
   let html = '';
   try {
-    const { res, url } = await fetchFollow(`https://${hostname}/`);
+    log('TLS', `poignée de main TLS sur ${hostname}:443…`, 'dim');
+    const { res, url } = await fetchFollow(`https://${hostname}/`, 5, log);
     finalUrl = url;
     headers = res.headers;
     if ((res.headers.get('content-type') ?? '').includes('html')) html = (await res.text()).slice(0, 500_000);
+    log('HTTP', `page finale ${url} · ${(html.length / 1024).toFixed(1)} Ko · ${[...res.headers.keys()].length} en-têtes`, 'dim');
+    if (res.status >= 500) throw new ScanError(`Le serveur répond en erreur (${res.status}) : analyse impossible pour l'instant.`);
     const finalHttps = url.startsWith('https://');
     checks.push({
       id: 'https', category: 'https', title: 'HTTPS disponible', weight: 30,
@@ -83,6 +93,7 @@ export async function passiveScan(hostname: string): Promise<ScanResult> {
   }
 
   // Redirection HTTP -> HTTPS
+  log('HTTP', `test du port 80 : http://${hostname}/`, 'dim');
   try {
     const r = await fetch(`http://${hostname}/`, { redirect: 'manual', headers: { 'user-agent': UA }, signal: T(8000) });
     const loc = r.headers.get('location') ?? '';
@@ -110,6 +121,8 @@ export async function passiveScan(hostname: string): Promise<ScanResult> {
 
   // En parallèle : certificat, DNS, security.txt
   const zone = parentZone(hostname);
+  log('CT', `journaux Certificate Transparency (crt.sh) pour ${hostname}`, 'dim');
+  log('DNS', `TXT ${zone} (SPF) · TXT _dmarc.${zone} · CAA · validation DNSSEC`, 'dim');
   const [cert, spfTxt, dmarcTxt, dnssec, caa, sec] = await Promise.all([
     certDays(hostname),
     doh(hostname, 'TXT').then(async (r) => {
@@ -143,6 +156,10 @@ export async function passiveScan(hostname: string): Promise<ScanResult> {
     });
   checks.push(analyzeSecurityTxt(sec.status, sec.body));
 
+  const TAG: Record<string, string> = { https: 'TLS', headers: 'HEAD', cookies: 'COOKIE', dns: 'DNS', exposure: 'EXPOSE', cms: 'CMS', privacy: 'RGPD' };
+  if (tech.length) log('FINGERPRINT', tech.map((t) => t.name + (t.version ? ' ' + t.version : '')).join(' · '), 'warn');
+  for (const c of checks) log(TAG[c.category] ?? c.category.toUpperCase(), `${c.title} → ${c.detail}`, c.status === 'pass' ? 'ok' : c.status === 'fail' ? 'bad' : c.status === 'warn' ? 'warn' : 'dim');
   const g = grade(checks);
+  log('SCORE', `${checks.length} contrôles · score ${g.score}/100 · note ${g.grade}`, g.score >= 80 ? 'ok' : g.score >= 50 ? 'warn' : 'bad');
   return { hostname, finalUrl, checks, ...g, tech, durationMs: Date.now() - t0 };
 }
