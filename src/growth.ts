@@ -77,11 +77,11 @@ export async function sendWebhook(url: string, text: string) {
 const GCOL: Record<string, string> = { A: '#1f9d6b', B: '#5f9e2f', C: '#c9a21a', D: '#e07a1f', E: '#d6453d', F: '#8e1f28' };
 function badgeSvg(grade: string | null) {
   const g = grade ?? '?', col = GCOL[g] ?? '#62708c';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="28" role="img" aria-label="Sécurité Scanalis : ${g}"><title>Sécurité Scanalis : ${g}</title>
-<rect width="150" height="28" rx="6" fill="#15254a"/><rect x="118" width="32" height="28" rx="6" fill="${col}"/><rect x="118" width="8" height="28" fill="${col}"/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="28" role="img" aria-label="Sécurité Scanalis : ${g}"><title>Sécurité Scanalis : ${g}</title>
+<rect width="180" height="28" rx="6" fill="#15254a"/><rect x="146" width="34" height="28" rx="6" fill="${col}"/><rect x="146" width="8" height="28" fill="${col}"/>
 <path d="M16 5 8 8.3v5.2c0 4.9 3.4 8.8 8 9.9 4.6-1.1 8-5 8-9.9V8.3z" fill="#22407f"/><circle cx="15.4" cy="13.4" r="3.2" fill="none" stroke="#2aa39c" stroke-width="1.8"/><path d="m17.8 15.8 2.6 2.6" stroke="#2aa39c" stroke-width="1.8" stroke-linecap="round"/>
-<text x="31" y="18.5" fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" font-weight="700">Sécurité Scanalis</text>
-<text x="134" y="19" fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="14" font-weight="800" text-anchor="middle">${g}</text></svg>`;
+<text x="31" y="18.5" fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" font-weight="700" textLength="106" lengthAdjust="spacingAndGlyphs">Sécurité Scanalis</text>
+<text x="163" y="19" fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="14" font-weight="800" text-anchor="middle">${g}</text></svg>`;
 }
 
 // ---------- API ----------
@@ -171,10 +171,10 @@ export function growthRoutes(page: Page, flash: Flash) {
     const b = await c.env.DB.prepare('SELECT token, hostname FROM badges WHERE user_id=? AND hostname=?').bind(u.id, c.req.param('host')).first<any>();
     if (!b) return c.notFound();
     const code = await referralCode(c.env, u.id);
-    const snippet = `<a href="${c.env.APP_URL}/?ref=${code}" target="_blank" rel="noopener"><img src="${c.env.APP_URL}/badge/${b.token}.svg" alt="Sécurité vérifiée par Scanalis" width="150" height="28"></a>`;
+    const snippet = `<a href="${c.env.APP_URL}/?ref=${code}" target="_blank" rel="noopener"><img src="${c.env.APP_URL}/badge/${b.token}.svg" alt="Sécurité vérifiée par Scanalis" width="180" height="28"></a>`;
     return page(c, 'Badge', html`<div class="card"><h2>Badge de sécurité pour ${b.hostname}</h2>
 <p class="mut">Affichez votre note sur votre site. Elle se met à jour à chaque nouvelle analyse (activez la surveillance pour la garder fraîche). Chaque visiteur qui clique et s'inscrit vous rapporte ${REFERRAL_BONUS} crédits.</p>
-<p><img src="/badge/${b.token}.svg" alt="aperçu" width="150" height="28"></p><pre>${snippet}</pre></div>`);
+<p><img src="/badge/${b.token}.svg" alt="aperçu" width="180" height="28"></p><pre>${snippet}</pre></div>`);
   });
 
   g.get('/badge/:file', async (c) => {
