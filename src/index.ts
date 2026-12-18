@@ -193,6 +193,49 @@ app.post('/scan/:id/a11y', async (c) => {
   return flash(c, `/scan/${c.req.param('id')}${res.ok ? '#c-a11y' : ''}`, res.message, res.ok);
 });
 
+app.post('/scan/:id/infra/stream', async (c) => {
+  const u = c.get('user'); if (!u) return c.json({ t: 'error', message: 'Session expirée.' }, 401);
+  const id = c.req.param('id');
+  return ndjson(c.executionCtx, async (log) => {
+    const res = await runInfra(c.env, u, id, log);
+    if (!res.ok) throw new Error(res.message);
+    return { url: `/scan/${id}?ok=${encodeURIComponent(res.message)}#infra` };
+  });
+});
+
+app.post('/scan/:id/a11y/stream', async (c) => {
+  const u = c.get('user'); if (!u) return c.json({ t: 'error', message: 'Session expirée.' }, 401);
+  const id = c.req.param('id');
+  return ndjson(c.executionCtx, async (log) => {
+    const res = await runA11y(c.env, u, id, log);
+    if (!res.ok) throw new Error(res.message);
+    return { url: `/scan/${id}?ok=${encodeURIComponent(res.message)}#c-a11y` };
+  });
+});
+
+app.post('/ip/stream', async (c) => {
+  const u = c.get('user'); if (!u) return c.json({ t: 'error', message: 'Session expirée.' }, 401);
+  const ip = normalizeIp(String((await c.req.parseBody()).ip ?? ''));
+  if (!ip || isPrivateIp(ip)) return c.json({ t: 'error', message: 'Adresse IP publique invalide.' }, 400);
+  const free = isAdmin(c.env, u.email) || (await isProUser(c.env, u));
+  const scanId = uuid();
+  if (!(await debitAndCreateScan(c.env, { scanId, userId: u.id, hostname: ip, kind: 'passive', cost: free ? 0 : INFRA_COST })))
+    return c.json({ t: 'error', message: `Crédits insuffisants (${INFRA_COST} nécessaires).` }, 402);
+  return ndjson(c.executionCtx, async (log) => {
+    try {
+      const inf = await mapIp(ip, log);
+      const checks = infraChecks(inf);
+      const g = gradeChecks(checks);
+      await c.env.DB.prepare(`UPDATE scans SET status='done', score=?, grade=?, result_json=?, finished_at=? WHERE id=?`)
+        .bind(g.score, g.grade, JSON.stringify({ hostname: ip, checks, ...g, durationMs: 0, infra: inf, ipOnly: true }), now(), scanId).run();
+      return { url: `/scan/${scanId}#infra` };
+    } catch (e: any) {
+      await refundScan(c.env, scanId, e?.message ?? 'erreur');
+      throw new Error('Analyse IP impossible pour le moment. Crédits remboursés.');
+    }
+  });
+});
+
 app.post('/scan/:id/infra', async (c) => {
   const r = needUser(c); if (r) return r;
   const res = await runInfra(c.env, c.get('user')!, c.req.param('id'));
@@ -206,7 +249,7 @@ app.get('/ip', async (c) => {
   const free = isAdmin(c.env, u.email) || (await isProUser(c.env, u));
   return page(c, 'Analyse IP', html`<div class="card"><div class="k">Analyse IP</div><h1 style="font-size:32px">Que révèle votre adresse IP ?</h1>
 <p class="mut">Propriétaire du réseau, pays, nom inverse, ports ouverts, vulnérabilités connues et <b>autres sites hébergés sur la même IP</b> (hébergement mutualisé). ${free ? 'Inclus dans votre offre.' : `${INFRA_COST} crédits par analyse.`}</p>
-<form method="post" action="/ip" class="row" data-wait><input type="text" name="ip" placeholder="217.160.0.92" required inputmode="decimal"><button class="btn">Analyser l'IP</button></form></div>`, 200, 'ip');
+<form method="post" action="/ip" class="row" data-scan data-stream data-title="ANALYSE IP" data-mode="ip"><input type="text" name="ip" placeholder="217.160.0.92" required inputmode="decimal"><button class="btn">Analyser l'IP</button></form></div>`, 200, 'ip');
 });
 
 app.post('/ip', async (c) => {

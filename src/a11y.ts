@@ -2,6 +2,7 @@ import puppeteer from '@cloudflare/puppeteer';
 import { type Env, type User, isAdmin, now } from './lib';
 import type { Check, ScanResult } from './scan/types';
 import { isProUser } from './pro';
+import type { Log } from './scan/passive';
 
 export const A11Y_COST = 2;
 const AXE = 'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js';
@@ -10,7 +11,7 @@ const IMPACT: Record<string, { status: Check['status']; label: string }> = {
 };
 
 /** Audit d'accessibilité (axe-core, critères WCAG 2.1 A/AA, base du RGAA) ajouté au rapport, sans effet sur la note de sécurité. */
-export async function runA11y(env: Env, u: User, scanId: string): Promise<{ ok: boolean; message: string }> {
+export async function runA11y(env: Env, u: User, scanId: string, log: Log = () => {}): Promise<{ ok: boolean; message: string }> {
   const s = await env.DB.prepare(`SELECT hostname, result_json FROM scans WHERE id=? AND user_id=? AND status='done'`).bind(scanId, u.id).first<any>();
   if (!s) return { ok: false, message: 'Rapport introuvable.' };
   const r = JSON.parse(s.result_json) as ScanResult;
@@ -25,16 +26,21 @@ export async function runA11y(env: Env, u: User, scanId: string): Promise<{ ok: 
   const refund = async () => { if (!free) await env.DB.prepare(`INSERT INTO credit_ledger (user_id, delta, reason, note, granted_by, created_at) VALUES (?, ?, 'admin', 'Remboursement audit accessibilité', 'system', ?)`).bind(u.id, A11Y_COST, now()).run(); };
   let browser: any;
   try {
+    log('BROWSER', 'démarrage d\'un navigateur Chrome isolé', 'dim');
     browser = await puppeteer.launch(env.BROWSER as any);
     const page = await browser.newPage();
     await page.setUserAgent('Mozilla/5.0 (compatible; Cyberalis/1.0; +https://cyberalis.amn-conseil.fr/bot)');
     await page.setViewport({ width: 1280, height: 900 });
     await page.goto(r.finalUrl ?? `https://${s.hostname}/`, { waitUntil: 'networkidle2', timeout: 25000 });
+    log('LOAD', `page chargée : ${r.finalUrl ?? s.hostname}`, 'ok');
     await page.addScriptTag({ url: AXE });
+    log('AXE', 'moteur axe-core 4.10 injecté · règles WCAG 2.1 A/AA', 'dim');
     const res: any = await page.evaluate(async () => {
       const out = await (globalThis as any).axe.run((globalThis as any).document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] });
       return { v: out.violations.map((x: any) => ({ id: x.id, impact: x.impact, help: x.help, url: x.helpUrl, n: x.nodes.length, sample: x.nodes[0]?.target?.join(' ') ?? '' })), passes: out.passes.length };
     });
+    for (const x of res.v.slice(0, 15)) log('WCAG', `${x.help} · ${x.n} élément(s)`, x.impact === 'critical' || x.impact === 'serious' ? 'bad' : 'warn');
+    log('SCORE', `${res.v.length} non-conformité(s) · ${res.passes} règle(s) respectée(s)`, res.v.length ? 'warn' : 'ok');
     const checks: Check[] = [];
     const order = ['critical', 'serious', 'moderate', 'minor'];
     res.v.sort((a: any, b: any) => order.indexOf(a.impact) - order.indexOf(b.impact));

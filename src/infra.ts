@@ -4,6 +4,8 @@ import { isPrivateIp } from './guard';
 import { type Env, type User, isAdmin, now } from './lib';
 import { isProUser } from './pro';
 import type { Check, ScanResult } from './scan/types';
+import type { Log } from './scan/passive';
+const noop: Log = () => {};
 
 export const INFRA_COST = 2;
 const UA = 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)';
@@ -80,10 +82,14 @@ function sharedDomains(hostnames: string[], zone: string) {
 
 export const sev = (s: number | null) => (s == null ? 'info' : s >= 9 ? 'critique' : s >= 7 ? 'haute' : s >= 4 ? 'moyenne' : 'basse');
 
-export async function mapInfra(hostname: string): Promise<Infra> {
+export async function mapInfra(hostname: string, log: Log = noop): Promise<Infra> {
   const zone = zoneOf(hostname);
+  log('INIT', `cartographie de ${zone} : DNS, certificats, registres RIR, ports et CVE`, 'dim');
   const refs: { name: string; type: HostRef['type'] }[] = [];
   const [ns, mx, subs] = await Promise.all([doh(zone, 'NS').catch(() => null), doh(zone, 'MX').catch(() => null), subdomainsFromCT(zone)]);
+  log('DNS', `NS : ${(ns?.answers ?? []).filter((a) => a.type === 2).map((a) => a.data.replace(/\.$/, '')).join(', ') || 'aucun'}`, 'ok');
+  log('DNS', `MX : ${(mx?.answers ?? []).filter((a) => a.type === 15).map((a) => a.data.split(' ').pop()!.replace(/\.$/, '')).join(', ') || 'aucun'}`, 'ok');
+  log('CT', `${subs.length} sous-domaine(s) dans les journaux de certificats${subs.length ? ' : ' + subs.slice(0, 6).join(', ') + (subs.length > 6 ? '…' : '') : ''}`, subs.length ? 'warn' : 'dim');
   for (const n of [zone, 'www.' + zone, hostname]) refs.push({ name: n, type: 'A' });
   for (const a of ns?.answers ?? []) if (a.type === 2) refs.push({ name: a.data.replace(/\.$/, ''), type: 'NS' });
   for (const a of mx?.answers ?? []) if (a.type === 15) refs.push({ name: a.data.split(' ').pop()!.replace(/\.$/, ''), type: 'MX' });
@@ -98,6 +104,7 @@ export async function mapInfra(hostname: string): Promise<Infra> {
       const e = byIp.get(ip) ?? { ip, hosts: [], owner: own ? 'client' : 'fournisseur', ports: [], vulns: [], tags: [] };
       if (own) e.owner = 'client';
       e.hosts.push({ name: r.name, type: r.type === 'A' && v6 ? 'AAAA' : r.type });
+      if (!byIp.has(ip)) log('RESOLVE', `${r.name} (${r.type === 'SUB' ? 'sous-domaine' : r.type}) → ${ip}`, 'ok');
       byIp.set(ip, e);
     }
   }));
@@ -105,10 +112,16 @@ export async function mapInfra(hostname: string): Promise<Infra> {
   await Promise.all(ips.map(async (e) => {
     const [info, db, ptr] = await Promise.all([rdap(e.ip), internetdb(e.ip), doh(reverseName(e.ip), 'PTR').then((r) => r.answers.find((a) => a.type === 12)?.data.replace(/\.$/, '')).catch(() => undefined)]);
     Object.assign(e, info, { ptr, ports: db.ports, tags: db.tags, vulns: db.vulns.slice(0, 40).map((id) => ({ id, cvss: null })), shared: sharedDomains(db.hostnames, zone) });
+    log('RDAP', `${e.ip} · ${e.country ?? '??'} · ${e.org ?? 'organisation inconnue'}${ptr ? ' · ↩ ' + ptr : ''}`, 'dim');
+    log('PORTS', `${e.ip} : ${db.ports.length ? db.ports.join(', ') : 'aucun port référencé'}`, db.ports.some((p) => RISKY[p]) && e.owner === 'client' ? 'bad' : db.ports.length ? 'warn' : 'ok');
+    if (db.vulns.length) log('CVE', `${e.ip} : ${db.vulns.length} CVE référencée(s)${e.owner === 'fournisseur' ? ' (fournisseur)' : ''}`, e.owner === 'client' ? 'bad' : 'warn');
+    if ((e.shared ?? []).length) log('SHARED', `${e.ip} partagée avec ${e.shared!.length} autre(s) site(s) : ${e.shared!.slice(0, 4).join(', ')}${e.shared!.length > 4 ? '…' : ''}`, 'warn');
   }));
   const allCves = [...new Set(ips.flatMap((e) => e.vulns.map((v) => v.id)))].slice(0, 40);
   const scores = new Map(await Promise.all(allCves.map(async (id) => [id, await cvss(id)] as const)));
   for (const e of ips) for (const v of e.vulns) v.cvss = scores.get(v.id) ?? null;
+  for (const [id, sc] of scores) if (sc != null) log('CVSS', `${id} → ${sc} (${sev(sc)})`, sc >= 7 ? 'bad' : sc >= 4 ? 'warn' : 'dim');
+  log('SCORE', `${ips.length} IP · ${ips.filter((e) => e.owner === 'client').length} à vous · ${allCves.length} CVE`, 'ok');
   ips.sort((a, b) => (a.owner === b.owner ? 0 : a.owner === 'client' ? -1 : 1));
   return { ips, subdomains: subs, generatedAt: now() };
 }
@@ -146,14 +159,20 @@ export function infraChecks(inf: Infra): Check[] {
 }
 
 /** Analyse d'une adresse IP seule (saisie par l'utilisateur). */
-export async function mapIp(ip: string): Promise<Infra> {
+export async function mapIp(ip: string, log: Log = noop): Promise<Infra> {
+  log('INIT', `analyse de l'adresse ${ip} : RDAP, nom inverse, ports, CVE, voisinage`, 'dim');
   const e: IpInfo = { ip, hosts: [], owner: 'client', ports: [], vulns: [], tags: [] };
   const [info, db, ptr] = await Promise.all([rdap(ip), internetdb(ip), doh(reverseName(ip), 'PTR').then((r) => r.answers.find((a) => a.type === 12)?.data.replace(/\.$/, '')).catch(() => undefined)]);
   const ptrZone = ptr ? zoneOf(ptr) : '';
   Object.assign(e, info, { ptr, ports: db.ports, tags: db.tags, vulns: db.vulns.slice(0, 40).map((id) => ({ id, cvss: null })), shared: sharedDomains(db.hostnames, ptrZone) });
   if (ptr) e.hosts.push({ name: ptr, type: 'A' });
+  log('RDAP', `${e.country ?? '??'} · ${e.org ?? 'organisation inconnue'} · ${e.network ?? ''}`, 'ok');
+  log('PTR', ptr ? `nom inverse : ${ptr}` : 'aucun nom inverse', 'dim');
+  log('PORTS', db.ports.length ? `ports ouverts : ${db.ports.join(', ')}` : 'aucun port référencé', db.ports.some((p) => RISKY[p]) ? 'bad' : 'ok');
+  log('SHARED', (e.shared ?? []).length ? `${e.shared!.length} site(s) sur la même IP : ${e.shared!.slice(0, 5).join(', ')}${e.shared!.length > 5 ? '…' : ''}` : 'aucun autre site référencé : IP dédiée', (e.shared ?? []).length ? 'warn' : 'ok');
+  if (db.vulns.length) log('CVE', `${db.vulns.length} CVE référencée(s)`, 'bad');
   const scores = new Map(await Promise.all(e.vulns.map(async (v) => [v.id, await cvss(v.id)] as const)));
-  for (const v of e.vulns) v.cvss = scores.get(v.id) ?? null;
+  for (const v of e.vulns) { v.cvss = scores.get(v.id) ?? null; if (v.cvss != null) log('CVSS', `${v.id} → ${v.cvss} (${sev(v.cvss)})`, v.cvss >= 7 ? 'bad' : 'warn'); }
   return { ips: [e], subdomains: [], generatedAt: now() };
 }
 
@@ -165,7 +184,7 @@ export const normalizeIp = (s: string) => {
 };
 
 /** Ajoute la cartographie au rapport (2 crédits, gratuit Pro/admin). */
-export async function runInfra(env: Env, u: User, scanId: string): Promise<{ ok: boolean; message: string }> {
+export async function runInfra(env: Env, u: User, scanId: string, log: Log = noop): Promise<{ ok: boolean; message: string }> {
   const s = await env.DB.prepare(`SELECT hostname, result_json FROM scans WHERE id=? AND user_id=? AND status='done'`).bind(scanId, u.id).first<any>();
   if (!s) return { ok: false, message: 'Rapport introuvable.' };
   const r = JSON.parse(s.result_json) as ScanResult & { infra?: Infra };
@@ -176,7 +195,7 @@ export async function runInfra(env: Env, u: User, scanId: string): Promise<{ ok:
     if (!d.meta.changes) return { ok: false, message: `Crédits insuffisants (${INFRA_COST} nécessaires).` };
   }
   try {
-    const inf = await mapInfra(s.hostname);
+    const inf = await mapInfra(s.hostname, log);
     r.infra = inf;
     r.checks = r.checks.filter((c) => c.category !== 'infra').concat(infraChecks(inf));
     const { grade } = await import('./scan/grade');

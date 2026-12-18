@@ -179,14 +179,14 @@ function matrix(){if(mxOn||matchMedia('(prefers-reduced-motion: reduce)').matche
 function openOv(host,title){ov.classList.add('on');requestAnimationFrame(()=>ov.classList.add('in'));document.getElementById('tg').textContent=host||'—';const g=ov.querySelector('.glitch');g.textContent=title;g.dataset.t=title;matrix();document.getElementById('term').innerHTML='';['cO','cW','cX'].forEach(i=>document.getElementById(i).textContent='0')}
 function closeOv(){ov.classList.remove('on','in')}
 const MIN_MS=10000,NL=String.fromCharCode(10);
-async function streamScan(form){const host=(form.querySelector('[name=host]')||{}).value||'';openOv(host,'SCAN EN COURS');
+async function streamScan(form){const host=(form.querySelector('[name=host]')||form.querySelector('[name=ip]')||{}).value||form.dataset.host||'';openOv(host,form.dataset.title||'SCAN EN COURS');
 const term=document.getElementById('term'),pg=document.getElementById('pg'),pt=document.getElementById('pt'),st=ov.querySelector('.st-txt'),el=document.getElementById('el');
 const t0=Date.now(),q=[],cnt={ok:0,warn:0,bad:0};let done=null,shown=0;
 const pad=n=>String(n).padStart(2,'0');const clock=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);el.textContent='T+'+pad(Math.floor(s/60))+':'+pad(s%60)},250);
 const add=(tag,msg,level)=>{const e=document.createElement('div');e.className=level||'dim';const ts=document.createElement('span');ts.className='ts';ts.textContent=((Date.now()-t0)/1000).toFixed(2).padStart(6,'0');const tg=document.createElement('span');tg.className='tg';tg.textContent='['+tag+']';e.append(ts,tg,document.createTextNode(' '+msg));term.appendChild(e);while(term.children.length>40)term.firstChild.remove();
-const meta=['DNS','HTTP','INIT','CT','FINGERPRINT','SCORE','DONE'].includes(tag);if(meta){}else if(level==='ok'){cnt.ok++}else if(level==='warn'){cnt.warn++}else if(level==='bad'){cnt.bad++}
+const meta=['DNS','HTTP','INIT','CT','FINGERPRINT','SCORE','DONE','RESOLVE','RDAP','PTR','BROWSER','LOAD','AXE','LEAK'].includes(tag);if(meta){}else if(level==='ok'){cnt.ok++}else if(level==='warn'){cnt.warn++}else if(level==='bad'){cnt.bad++}
 document.getElementById('cO').textContent=cnt.ok;document.getElementById('cW').textContent=cnt.warn;document.getElementById('cX').textContent=cnt.bad;st.textContent=msg.slice(0,70)};
-add('INIT','$ cyberalis --target '+host+' --mode passive','dim');
+add('INIT','$ cyberalis --target '+host+' --mode '+(form.dataset.mode||'passive'),'dim');
 (async()=>{try{const r=await fetch(form.getAttribute('action')+'/stream',{method:'POST',body:new FormData(form)});if(!r.ok&&!(r.headers.get('content-type')||'').includes('ndjson')){const j=await r.json().catch(()=>({message:'Erreur '+r.status}));done={t:'error',message:j.message};return}
 const rd=r.body.getReader(),dec=new TextDecoder();let buf='';for(;;){const{value,done:d}=await rd.read();if(d)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf(NL))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(!l.trim())continue;const o=JSON.parse(l);if(o.t==='log')q.push(o);else done=o}}
 if(!done)done={t:'error',message:'Connexion interrompue.'}}catch(e){done={t:'error',message:'Connexion impossible.'}}})();
@@ -295,8 +295,8 @@ export function report(r: ScanResult, meta: { date: number; shareUrl?: string; o
 ${meta.owner ? html`<div class="noprint" style="display:flex;flex-direction:column;gap:8px;min-width:200px">
 <button class="btn sec" onclick="print()">Exporter en PDF</button>
 ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writeText('${meta.shareUrl}');toast('Lien de partage copié')">${ICON.share} Copier le lien</button>` : html`<form method="post" action="/scan/${meta.scanId}/partage"><button class="btn sec" style="width:100%">${ICON.share} Créer un lien de partage</button></form>`}
-${r.infra || r.ipOnly ? '' : html`<form method="post" action="/scan/${meta.scanId}/infra" data-wait><button class="btn sec" style="width:100%">Cartographie IP &amp; hôtes</button></form>`}
-${r.checks.some((c) => c.category === 'a11y') ? '' : html`<form method="post" action="/scan/${meta.scanId}/a11y" data-wait><button class="btn sec" style="width:100%">Audit accessibilité RGAA</button></form>`}
+${r.infra || r.ipOnly ? '' : html`<form method="post" action="/scan/${meta.scanId}/infra" data-scan data-stream data-title="CARTOGRAPHIE IP" data-mode="infra" data-host="${r.hostname}"><button class="btn sec" style="width:100%">Cartographie IP &amp; hôtes</button></form>`}
+${r.checks.some((c) => c.category === 'a11y') ? '' : html`<form method="post" action="/scan/${meta.scanId}/a11y" data-scan data-stream data-title="AUDIT RGAA" data-mode="a11y" data-host="${r.hostname}"><button class="btn sec" style="width:100%">Audit accessibilité RGAA</button></form>`}
 <form method="post" action="/badge"><input type="hidden" name="host" value="${r.hostname}"><button class="btn sec" style="width:100%">Badge pour mon site</button></form>
 <form method="post" action="/scan" data-scan><input type="hidden" name="host" value="${r.hostname}"><input type="hidden" name="kind" value="passive"><button class="btn" style="width:100%">Relancer</button></form>
 </div>` : ''}</div>
