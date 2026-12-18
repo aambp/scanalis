@@ -160,6 +160,16 @@ table.infra td{vertical-align:top}.kc b{color:var(--bad)}.kh b{color:#ff8a3d}.km
 details.shr summary{list-style:none;cursor:pointer}details.shr summary::-webkit-details-marker{display:none}details.shr div{max-width:260px;margin-top:6px}
 .myip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px;padding:9px 14px;border-radius:12px;background:var(--inp);border:1px solid var(--line2);font-size:13.5px}
 .myip code{font:700 14px var(--mono);color:var(--a)}.myip a{font-weight:700;text-decoration:none;margin-left:4px}.dotlive{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pu 2s infinite}
+.expo{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;margin:0 0 22px;border-color:var(--line2)}
+.expo-st{display:inline-flex;align-items:center;gap:10px;margin:10px 0 14px;padding:8px 14px;border-radius:12px;font-size:15px;background:var(--tabs);border:1px solid var(--line)}
+.expo-st.bad{background:rgba(255,77,109,.12);border-color:rgba(255,77,109,.4);color:var(--bad)}.expo-st.ok{background:rgba(34,211,154,.12);border-color:rgba(34,211,154,.4);color:var(--ok)}.expo-st.warn{background:rgba(255,181,71,.12);border-color:rgba(255,181,71,.4);color:var(--warn)}
+.xdot{width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor;animation:pu 1.6s infinite}
+.expo-ip code{display:block;font:800 clamp(26px,4vw,40px)/1.1 var(--mono);letter-spacing:-.02em;color:var(--txt);margin-top:2px;word-break:break-all}
+.expo-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:14px}
+.expo-r{display:flex;flex-direction:column;gap:8px}.xrow{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--tabs);border:1px solid var(--line);transition:.3s}
+.xrow b{display:block;font-size:14px}.xrow small{color:var(--mut);font-size:12.5px}.xi{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:800;background:var(--line);color:var(--mut);animation:sp 1.2s linear infinite}
+.xrow.ok .xi{background:rgba(34,211,154,.15);color:var(--ok);animation:none}.xrow.bad .xi{background:rgba(255,77,109,.15);color:var(--bad);animation:none}.xrow.warn .xi{background:rgba(255,181,71,.15);color:var(--warn);animation:none}
+@media(max-width:820px){.expo{grid-template-columns:1fr}}
 .cover{display:none}
 @media print{html,body{background:#fff!important;color:#14203b}body:before{display:none}header,footer,.noprint,#ov{display:none!important}
 .card{background:#fff;box-shadow:none;border:1px solid #dde3ee;animation:none;break-inside:avoid;backdrop-filter:none}main{animation:none}.mut,.chk .body p{color:#555}pre{background:#f3f5f9;color:#14203b}
@@ -176,6 +186,17 @@ addEventListener('click',e=>{document.querySelectorAll('details.me[open]').forEa
 function md(t){const out=document.createElement('div');out.className='aibox';const parts=t.split(String.fromCharCode(96).repeat(3));parts.forEach((p,i)=>{if(i%2){const pre=document.createElement('pre');pre.textContent=p.replace(/^[a-z]*/,'').trim();out.appendChild(pre);return}let list=null;p.split(NL).forEach(l=>{const s=l.trim();if(!s){list=null;return}const m=s.match(/^([0-9]+[.)]|[-*•])[ ]+(.*)/);const node=document.createElement(m?'li':(/^[*][*][^*]+[*][*]:?$/.test(s)||/^#+ /.test(s)?'h4':'p'));const txt=(m?m[2]:s).replace(/^#+ /,'');txt.split('**').forEach((seg,k)=>{if(k%2){const b=document.createElement('b');b.textContent=seg;node.appendChild(b)}else node.appendChild(document.createTextNode(seg))});if(m){if(!list){list=document.createElement(/[0-9]/.test(m[1])?'ol':'ul');out.appendChild(list)}if(/[0-9]/.test(m[1]))node.value=parseInt(m[1]);list.appendChild(node)}else{list=null;out.appendChild(node)}})});return out}
 document.querySelectorAll('.ai-btn').forEach(b=>b.addEventListener('click',async()=>{const o=b.nextElementSibling;b.disabled=true;b.textContent='✦ Analyse par l’IA…';try{const r=await fetch('/scan/'+b.dataset.sid+'/ai/'+encodeURIComponent(b.dataset.check),{method:'POST'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Erreur');o.innerHTML='';o.appendChild(md(j.text));b.remove()}catch(e){toast(e.message,false);b.disabled=false;b.textContent='✦ Expliquer avec l’IA'}}));
 document.querySelectorAll('form[data-wait]').forEach(f=>f.addEventListener('submit',()=>{toast('Analyse en cours…');f.querySelector('button').disabled=true}));
+(async()=>{const ex=document.getElementById('expo');if(!ex)return;const set=(id,cls,title,txt)=>{const r=document.getElementById(id);r.className='xrow '+cls;r.querySelector('.xi').textContent=cls==='ok'?'✓':cls==='bad'?'!':'~';if(title)r.querySelector('b').textContent=title;r.querySelector('small').textContent=txt};
+let rtcIps=[];const rtc=new Promise(res=>{try{const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});pc.createDataChannel('x');pc.onicecandidate=e=>{if(!e.candidate){pc.close();return res()}const m=e.candidate.candidate.match(/([0-9]{1,3}(?:[.][0-9]{1,3}){3}|[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){2,7})/i);if(m&&e.candidate.candidate.includes('srflx'))rtcIps.push(m[1])};pc.createOffer().then(o=>pc.setLocalDescription(o));setTimeout(()=>{try{pc.close()}catch(e){}res()},3500)}catch(e){res()}});
+const [j]=await Promise.all([fetch('/api/exposure').then(r=>r.json()).catch(()=>null),rtc,new Promise(r=>setTimeout(r,1800))]);if(!j)return;
+const bad=[];set('xVpn',j.masked?'ok':'bad',null,j.masked?'Votre connexion passe par un VPN ou un hébergeur : votre adresse réelle est masquée.':'Non : votre adresse réelle et votre opérateur ('+(j.org||'inconnu')+') sont visibles.');if(!j.masked)bad.push('ip');
+const ports=(j.ports||[]);set('xPorts',ports.length?'bad':'ok',null,ports.length?'Visibles depuis Internet : '+ports.map(p=>p.port+' ('+p.label+')').join(', ')+(j.vulns?' · '+j.vulns+' CVE connue(s)':''):'Aucun port ouvert référencé sur votre adresse.');if(ports.length)bad.push('ports');
+set('xBl',j.blacklists&&j.blacklists.length?'bad':'ok',null,j.blacklists&&j.blacklists.length?'Votre IP figure sur : '+j.blacklists.join(', ')+' (appareil infecté ou IP partagée ?)':'Votre IP ne figure sur aucune liste noire testée.');if(j.blacklists&&j.blacklists.length)bad.push('bl');
+const leak=rtcIps.filter(x=>x&&x!==j.ip);set('xRtc',leak.length&&j.masked?'bad':'ok',null,leak.length&&j.masked?'Votre navigateur révèle une autre adresse ('+leak[0]+') malgré le VPN.':rtcIps.length?'Pas de fuite : WebRTC montre la même adresse.':'WebRTC ne révèle aucune adresse supplémentaire.');
+set('xTls',(j.tls||'').includes('1.3')?'ok':'warn',null,(j.tls||'TLS ?')+' · '+(j.http||'HTTP'));
+const st=document.getElementById('xSt');const lvl=bad.includes('ports')||bad.includes('bl')?'bad':bad.length?'warn':'ok';st.className='expo-st '+lvl;
+st.querySelector('b').textContent=lvl==='ok'?'Protégé':lvl==='warn'?'Exposé':'Exposé · risques détectés';
+document.getElementById('xTxt').textContent=lvl==='ok'?'Votre adresse réelle est masquée et aucun service n’est exposé.':'Chaque site que vous visitez voit votre adresse IP, votre ville approximative et votre opérateur.'+(bad.includes('ports')?' Des services de votre box sont accessibles depuis Internet.':'')})();
 const ov=document.getElementById('ov');let mxOn=false;
 function matrix(){if(mxOn||matchMedia('(prefers-reduced-motion: reduce)').matches)return;mxOn=true;const c=document.getElementById('mx'),x=c.getContext('2d');const f=()=>{c.width=innerWidth;c.height=innerHeight};f();addEventListener('resize',f);const ch='01アイウエオカキクケコサシスセソ<>/{}#$%&*ABCDEF0123456789'.split(''),fs=15;let d=Array(Math.ceil(innerWidth/fs)).fill(0).map(()=>Math.random()*-50);setInterval(()=>{x.fillStyle='rgba(3,7,15,.12)';x.fillRect(0,0,c.width,c.height);x.font=fs+'px monospace';d.forEach((y,i)=>{x.fillStyle=Math.random()>.975?'#e9fffa':'#1fbf9f';x.fillText(ch[Math.random()*ch.length|0],i*fs,y*fs);d[i]=y*fs>c.height&&Math.random()>.975?0:y+1})},45)}
 function openOv(host,title){ov.classList.add('on');requestAnimationFrame(()=>ov.classList.add('in'));document.getElementById('tg').textContent=host||'—';const g=ov.querySelector('.glitch');g.textContent=title;g.dataset.t=title;matrix();document.getElementById('term').innerHTML='';['cO','cW','cX'].forEach(i=>document.getElementById(i).textContent='0')}
@@ -251,12 +272,25 @@ export type Visitor = { ip?: string; country?: string; city?: string; org?: stri
 export function landing(loggedIn: boolean, freeCredits: string, sitekey?: string, v: Visitor = {}) {
   const fl = v.country && /^[A-Z]{2}$/.test(v.country) ? String.fromCodePoint(...[...v.country].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🌐';
   const feat = (ic: any, t: string, d: string) => html`<div class="card feat" style="margin:0"><div class="fi">${ic}</div><h3>${t}</h3><p class="mut" style="margin:0">${d}</p></div>`;
-  return html`<section class="hero"><span class="eyebrow">${ICON.shield} AUDIT DE SÉCURITÉ WEB · EN DIRECT</span>
+  return html`<section class="expo card" id="expo" data-ip="${v.ip ?? ''}">
+<div class="expo-l"><div class="k">Votre exposition en ce moment</div>
+<div class="expo-st" id="xSt"><span class="xdot"></span><b>Analyse de votre connexion…</b></div>
+<div class="expo-ip"><span class="mut small">Votre adresse IP</span><code id="xIp">${v.ip ?? '—'}</code></div>
+<div class="expo-meta"><span>${fl} <b>${[v.city, v.country].filter(Boolean).join(', ') || 'Localisation inconnue'}</b></span><span class="mut">·</span><span>Opérateur : <b>${v.org ?? 'inconnu'}</b>${v.asn ? html` <span class="mut">AS${v.asn}</span>` : ''}</span></div>
+<p class="mut small" id="xTxt" style="margin:12px 0 0">Ces informations sont visibles par chaque site que vous visitez.</p>
+${v.ip ? html`<a class="btn sec sm" style="margin-top:14px" href="/ip?ip=${encodeURIComponent(v.ip)}">Analyse détaillée de mon IP →</a>` : ''}</div>
+<div class="expo-r"><div class="xrow" id="xVpn"><span class="xi">◎</span><div><b>IP masquée (VPN)</b><small>vérification…</small></div></div>
+<div class="xrow" id="xPorts"><span class="xi">◎</span><div><b>Ports ouverts sur votre box</b><small>vérification…</small></div></div>
+<div class="xrow" id="xBl"><span class="xi">◎</span><div><b>Listes noires (spam, botnet)</b><small>vérification…</small></div></div>
+<div class="xrow" id="xRtc"><span class="xi">◎</span><div><b>Fuite WebRTC</b><small>vérification…</small></div></div>
+<div class="xrow" id="xTls"><span class="xi">◎</span><div><b>Chiffrement de la connexion</b><small>vérification…</small></div></div></div>
+</section>
+<section class="hero"><span class="eyebrow">${ICON.shield} AUDIT DE SÉCURITÉ WEB · EN DIRECT</span>
 <h1>Votre site est-il vraiment protégé&nbsp;?</h1>
 <p>HTTPS, certificat, en-têtes, cookies, DNS et e-mail : une note de A à F et des correctifs prêts à copier-coller.</p>
 ${loggedIn ? scanForm(sitekey) : html`<form method="post" action="/essai" class="row" data-scan data-stream><input type="text" name="host" placeholder="votre-site.fr" required autocomplete="off" inputmode="url"><button class="btn">${ICON.radar} Analyser gratuitement</button></form>`}
-${v.ip ? html`<div class="myip"><span class="dotlive"></span><span class="mut">Votre IP</span><code>${v.ip}</code><span>${fl} ${[v.city, v.country].filter(Boolean).join(', ')}</span>${v.org ? html`<span class="mut">· ${v.org}${v.asn ? ` (AS${v.asn})` : ''}</span>` : ''}<a href="/ip?ip=${encodeURIComponent(v.ip)}">Analyser mon IP →</a></div>` : ''}
 <div class="ticks"><span>Aperçu gratuit sans compte</span><span>${freeCredits} rapports complets offerts</span><span>Sans intrusion</span></div></section>
+
 <div class="sec-t" id="fonctions"><h2>Tout ce qu'un attaquant voit, en un rapport</h2><p>Les contrôles que font les auditeurs, sans le jargon.</p></div>
 <div class="grid3">
 ${feat(ICON.lock, 'HTTPS & certificat', 'Redirection, HSTS, expiration du certificat, contenu mixte.')}

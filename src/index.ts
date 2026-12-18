@@ -11,6 +11,7 @@ import { ndjson } from './stream';
 import { cgu, confidentialite, mentions } from './legal';
 import { DOCS, helpIndex, helpPage } from './help';
 import { runA11y } from './a11y';
+import { exposure } from './exposure';
 import { INFRA_COST, infraChecks, mapIp, normalizeIp, runInfra } from './infra';
 import { isPrivateIp } from './guard';
 import { isProUser } from './pro';
@@ -63,6 +64,11 @@ const msg = (t: string, err = false) => html`<div class="alert ${err ? 'err' : '
 
 app.get('/email-logo.png', (c) => c.body(Uint8Array.from(atob(EMAIL_LOGO_PNG), (ch) => ch.charCodeAt(0)), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }));
 app.get('/favicon.svg', (c) => c.body(String(LOGO).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 200, { 'content-type': 'image/svg+xml' }));
+
+app.get('/api/exposure', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  return c.json(await exposure(c.req.raw));
+});
 
 app.get('/', (c) => {
   const cf: any = (c.req.raw as any).cf ?? {};
