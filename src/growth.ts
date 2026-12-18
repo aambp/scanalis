@@ -77,10 +77,10 @@ export async function sendWebhook(url: string, text: string) {
 const GCOL: Record<string, string> = { A: '#1f9d6b', B: '#5f9e2f', C: '#c9a21a', D: '#e07a1f', E: '#d6453d', F: '#8e1f28' };
 function badgeSvg(grade: string | null) {
   const g = grade ?? '?', col = GCOL[g] ?? '#62708c';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="28" role="img" aria-label="Sécurité Scanalis : ${g}"><title>Sécurité Scanalis : ${g}</title>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="28" role="img" aria-label="Sécurité Cyberalis : ${g}"><title>Sécurité Cyberalis : ${g}</title>
 <rect width="180" height="28" rx="6" fill="#15254a"/><rect x="146" width="34" height="28" rx="6" fill="${col}"/><rect x="146" width="8" height="28" fill="${col}"/>
-<path d="M16 5 8 8.3v5.2c0 4.9 3.4 8.8 8 9.9 4.6-1.1 8-5 8-9.9V8.3z" fill="#22407f"/><circle cx="15.4" cy="13.4" r="3.2" fill="none" stroke="#2aa39c" stroke-width="1.8"/><path d="m17.8 15.8 2.6 2.6" stroke="#2aa39c" stroke-width="1.8" stroke-linecap="round"/>
-<text x="31" y="18.5" fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" font-weight="700" textLength="106" lengthAdjust="spacingAndGlyphs">Sécurité Scanalis</text>
+<g transform="translate(5 3) scale(.34)"><path d="M32 4 9 13v16c0 15 10 26 23 31 13-5 23-16 23-31V13z" fill="#0b1630" stroke="#2ad4c0" stroke-width="4"/><path d="M19 31h8l4-9 5 17 4-8h5" fill="none" stroke="#2ad4c0" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="31" y="18.5" fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" font-weight="700" textLength="106" lengthAdjust="spacingAndGlyphs">Sécurité Cyberalis</text>
 <text x="163" y="19" fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="14" font-weight="800" text-anchor="middle">${g}</text></svg>`;
 }
 
@@ -88,7 +88,7 @@ function badgeSvg(grade: string | null) {
 async function apiUser(c: any): Promise<User | null> {
   const h = c.req.header('authorization') ?? '';
   const key = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-  if (!key.startsWith('sk_scanalis_')) return null;
+  if (!key.startsWith('sk_cyberalis_') && !key.startsWith('sk_scanalis_')) return null;
   const row = await c.env.DB.prepare(`SELECT k.id kid, u.id, u.email FROM api_keys k JOIN users u ON u.id=k.user_id WHERE k.key_hash=? AND k.revoked_at IS NULL`).bind(await sha256(key)).first() as any;
   if (!row) return null;
   c.executionCtx.waitUntil(c.env.DB.prepare('UPDATE api_keys SET last_used_at=? WHERE id=?').bind(now(), row.kid).run());
@@ -171,7 +171,7 @@ export function growthRoutes(page: Page, flash: Flash) {
     const b = await c.env.DB.prepare('SELECT token, hostname FROM badges WHERE user_id=? AND hostname=?').bind(u.id, c.req.param('host')).first<any>();
     if (!b) return c.notFound();
     const code = await referralCode(c.env, u.id);
-    const snippet = `<a href="${c.env.APP_URL}/?ref=${code}" target="_blank" rel="noopener"><img src="${c.env.APP_URL}/badge/${b.token}.svg" alt="Sécurité vérifiée par Scanalis" width="180" height="28"></a>`;
+    const snippet = `<a href="${c.env.APP_URL}/?ref=${code}" target="_blank" rel="noopener"><img src="${c.env.APP_URL}/badge/${b.token}.svg" alt="Sécurité vérifiée par Cyberalis" width="180" height="28"></a>`;
     return page(c, 'Badge', html`<div class="card"><h2>Badge de sécurité pour ${b.hostname}</h2>
 <p class="mut">Affichez votre note sur votre site. Elle se met à jour à chaque nouvelle analyse (activez la surveillance pour la garder fraîche). Chaque visiteur qui clique et s'inscrit vous rapporte ${REFERRAL_BONUS} crédits.</p>
 <p><img src="/badge/${b.token}.svg" alt="aperçu" width="180" height="28"></p><pre>${snippet}</pre></div>`);
@@ -188,7 +188,7 @@ export function growthRoutes(page: Page, flash: Flash) {
     const u = c.get('user'); if (!u) return c.redirect('/connexion');
     const n = await c.env.DB.prepare('SELECT COUNT(*) n FROM api_keys WHERE user_id=? AND revoked_at IS NULL').bind(u.id).first<{ n: number }>();
     if ((n?.n ?? 0) >= 5) return flash(c, '/compte#api', '5 clés actives maximum : révoquez-en une.', false);
-    const key = `sk_scanalis_${randomToken(24)}`;
+    const key = `sk_cyberalis_${randomToken(24)}`;
     await c.env.DB.prepare('INSERT INTO api_keys (id, user_id, key_hash, prefix, created_at) VALUES (?,?,?,?,?)').bind(uuid(), u.id, await sha256(key), key.slice(0, 18), now()).run();
     c.header('Cache-Control', 'no-store');
     return page(c, 'Nouvelle clé API', html`<div class="card"><h2>Votre nouvelle clé API</h2>
@@ -202,15 +202,15 @@ export function growthRoutes(page: Page, flash: Flash) {
     return flash(c, '/compte#api', 'Clé révoquée.');
   });
 
-  g.get('/api', (c) => page(c, 'API', html`<div class="card"><h1 style="font-size:30px">API Scanalis</h1>
+  g.get('/api', (c) => page(c, 'API', html`<div class="card"><h1 style="font-size:30px">API Cyberalis</h1>
 <p class="mut">Automatisez vos analyses depuis vos outils (CI/CD, back-office d'agence…). Chaque analyse consomme les mêmes crédits que sur le site. Créez une clé dans <a href="/compte#api">votre compte</a>.</p>
 <h3>Lancer une analyse</h3><pre>curl -X POST ${c.env.APP_URL}/api/v1/scans \\
-  -H "Authorization: Bearer sk_scanalis_…" \\
+  -H "Authorization: Bearer sk_cyberalis_…" \\
   -H "Content-Type: application/json" \\
   -d '{"host":"mon-site.fr"}'</pre>
 <p class="mut small">Réponse : <code>{ id, hostname, grade, score, tech, checks[] }</code> — chaque check a <code>status</code> (pass, warn, fail, info), <code>detail</code> et <code>fix</code>.</p>
-<h3 style="margin-top:20px">Relire une analyse</h3><pre>curl ${c.env.APP_URL}/api/v1/scans/&lt;id&gt; -H "Authorization: Bearer sk_scanalis_…"</pre>
-<h3 style="margin-top:20px">Solde de crédits</h3><pre>curl ${c.env.APP_URL}/api/v1/me -H "Authorization: Bearer sk_scanalis_…"</pre>
+<h3 style="margin-top:20px">Relire une analyse</h3><pre>curl ${c.env.APP_URL}/api/v1/scans/&lt;id&gt; -H "Authorization: Bearer sk_cyberalis_…"</pre>
+<h3 style="margin-top:20px">Solde de crédits</h3><pre>curl ${c.env.APP_URL}/api/v1/me -H "Authorization: Bearer sk_cyberalis_…"</pre>
 <h3 style="margin-top:20px">Codes d'erreur</h3><p class="mut">401 clé invalide · 400 domaine invalide · 402 crédits insuffisants · 422 site injoignable (crédit remboursé) · 429 trop d'analyses simultanées.</p></div>`));
 
   const api = new Hono<AppEnv & { Variables: { apiUser: User } }>();

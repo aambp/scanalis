@@ -12,7 +12,7 @@ export async function createCheckout(env: Env, user: { id: string; email: string
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'eur',
     'line_items[0][price_data][unit_amount]': String(pack.priceCents),
-    'line_items[0][price_data][product_data][name]': `Scanalis — ${pack.label}`,
+    'line_items[0][price_data][product_data][name]': `Cyberalis — ${pack.label}`,
     'metadata[user_id]': user.id,
     'metadata[credits]': String(pack.credits),
     'metadata[pack]': pack.id,
@@ -65,7 +65,7 @@ export async function handleStripeEvent(env: Env, ev: any) {
 }
 
 // ---------- Abonnement Pro ----------
-export const PRO_PLAN = { priceCents: 1900, credits: 60, label: 'Scanalis Pro' };
+export const PRO_PLAN = { priceCents: 1900, credits: 60, label: 'Cyberalis Pro' };
 const DAY = 86400_000;
 
 async function stripeApi(env: Env, path: string, body: URLSearchParams) {

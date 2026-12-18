@@ -38,7 +38,7 @@ export function adminRoutes(page: Page, flash: Flash) {
     const k = (v: any, l: string) => html`<div class="card kpi" style="margin:0"><b>${v}</b><span>${l}</span></div>`;
 
     return page(c, 'Super admin', html`
-<div class="row" style="justify-content:space-between;margin-bottom:16px"><div><div class="mut small">Super admin</div><h1 style="font-size:30px;margin:0">Pilotage Scanalis</h1></div>
+<div class="row" style="justify-content:space-between;margin-bottom:16px"><div><div class="mut small">Super admin</div><h1 style="font-size:30px;margin:0">Pilotage Cyberalis</h1></div>
 <span class="pill adm">∞ Crédits illimités</span></div>
 <div class="grid4" style="margin-bottom:18px">${k(kpi?.users ?? 0, 'utilisateurs')}${k(kpi?.scans ?? 0, 'analyses réalisées')}${k(kpi?.scans7 ?? 0, 'analyses sur 7 jours')}${k(kpi?.monitors ?? 0, 'surveillances actives')}${k(revenue.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }), 'chiffre d\'affaires TTC')}</div>
 
@@ -88,9 +88,9 @@ ${grants.results.map((g: any) => html`<tr><td class="mut">${fmt(g.created_at)}</
     }
     const until = months === 0 ? null : now() + months * 30 * 86400_000;
     await DB.prepare(`UPDATE users SET plan='pro', plan_until=?, plan_source='admin' WHERE id=?`).bind(until, u.id).run();
-    c.executionCtx.waitUntil(sendBranded(c.env, email, 'Votre accès Scanalis Pro est activé', {
+    c.executionCtx.waitUntil(sendBranded(c.env, email, 'Votre accès Cyberalis Pro est activé', {
       preheader: 'Parc multi-sites, comparaison, marque blanche et IA : tout est débloqué.', tone: 'success',
-      title: 'Bienvenue dans Scanalis Pro ✦',
+      title: 'Bienvenue dans Cyberalis Pro ✦',
       intro: `Bonjour,<br>L'offre <b>Pro</b> vient d'être activée sur votre compte${until ? ` jusqu'au <b>${new Date(until).toLocaleDateString('fr-FR')}</b>` : ''}.`,
       button: { label: 'Accéder à mon espace', url: `${c.env.APP_URL}/connexion` },
       body: '<ul style="padding-left:18px;margin:0"><li>Parc multi-sites avec évolution des notes</li><li>Comparaison avec vos concurrents</li><li>Rapports et PDF à votre marque</li><li>Surveillance incluse et explications IA</li></ul>',
@@ -119,10 +119,10 @@ ${grants.results.map((g: any) => html`<tr><td class="mut">${fmt(g.created_at)}</
       .bind(user!.id, amount, note, c.get('user')!.email, now()).run();
 
     if (f.notify && amount > 0)
-      c.executionCtx.waitUntil(sendBranded(c.env, email, `Vous avez reçu ${amount} crédit${amount > 1 ? 's' : ''} Scanalis`, {
+      c.executionCtx.waitUntil(sendBranded(c.env, email, `Vous avez reçu ${amount} crédit${amount > 1 ? 's' : ''} Cyberalis`, {
         preheader: `${amount} crédit${amount > 1 ? 's' : ''} offert${amount > 1 ? 's' : ''} pour analyser la sécurité de vos sites.`, tone: 'success',
         title: `${amount} crédit${amount > 1 ? 's' : ''} vous attend${amount > 1 ? 'ent' : ''} 🎁`,
-        intro: `Bonjour,<br>${amount} crédit${amount > 1 ? 's' : ''} vous ${amount > 1 ? 'ont' : 'a'} été offert${amount > 1 ? 's' : ''} sur <b>Scanalis</b>, le service qui vérifie la sécurité de votre site web en quelques secondes${note ? ` <span style="color:#6b7a94">(${note.replace(/[<>&"]/g, '')})</span>` : ''}.`,
+        intro: `Bonjour,<br>${amount} crédit${amount > 1 ? 's' : ''} vous ${amount > 1 ? 'ont' : 'a'} été offert${amount > 1 ? 's' : ''} sur <b>Cyberalis</b>, le service qui vérifie la sécurité de votre site web en quelques secondes${note ? ` <span style="color:#6b7a94">(${note.replace(/[<>&"]/g, '')})</span>` : ''}.`,
         button: { label: 'Analyser mon site', url: `${c.env.APP_URL}/connexion` },
         note: 'HTTPS, certificat, en-têtes, cookies, DNS, RGPD : une note de A à F et les correctifs prêts à copier.',
       }).catch(console.error));

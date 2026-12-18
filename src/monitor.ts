@@ -38,7 +38,7 @@ export async function runMonitors(env: Env) {
       if (cert && (cert.status === 'warn' || cert.status === 'fail')) alerts.push(cert.detail);
       if (res.checks.find((c) => c.id === 'https')?.status === 'fail') alerts.push('Le site n\'est plus accessible en HTTPS.');
       if (alerts.length)
-        await sendBranded(env, m.email, `⚠ ${m.hostname} : note ${res.grade} — alerte Scanalis`, {
+        await sendBranded(env, m.email, `⚠ ${m.hostname} : note ${res.grade} — alerte Cyberalis`, {
           preheader: alerts[0], tone: 'alert',
           title: `Alerte sécurité : ${m.hostname}`,
           intro: `La surveillance automatique a détecté ${alerts.length > 1 ? 'des changements' : 'un changement'} sur votre site :`,
@@ -46,7 +46,7 @@ export async function runMonitors(env: Env) {
           button: { label: 'Voir le rapport', url: `${env.APP_URL}/scan/${scanId}` },
         }).catch(console.error);
       if (alerts.length && m.webhook_url)
-        await sendWebhook(m.webhook_url, `⚠️ Scanalis — ${m.hostname} : note ${res.grade} (${res.score}/100)\n${alerts.join('\n')}\n${env.APP_URL}/scan/${scanId}`).catch(console.error);
+        await sendWebhook(m.webhook_url, `⚠️ Cyberalis — ${m.hostname} : note ${res.grade} (${res.score}/100)\n${alerts.join('\n')}\n${env.APP_URL}/scan/${scanId}`).catch(console.error);
     } catch (e: any) {
       await refundScan(env, scanId, e?.message ?? 'erreur');
       await env.DB.prepare('UPDATE monitors SET next_run_at=? WHERE id=?').bind(now() + 3600_000, m.id).run();

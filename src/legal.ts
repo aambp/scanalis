@@ -5,7 +5,7 @@ const ED = html`<p><b>AMN CONSEIL</b>, SASU au capital de 1 000 €, RCS Evry 98
 export const mentions = html`<div class="card"><div class="k">Informations légales</div><h1 style="font-size:32px">Mentions légales</h1>
 <h2>Éditeur</h2>${ED}<p>Directeur de la publication : le Président d'AMN CONSEIL.</p>
 <h2>Hébergement</h2><p>Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis — <a href="https://www.cloudflare.com" rel="noopener">cloudflare.com</a>. Base de données hébergée en Europe de l'Ouest.</p>
-<h2>Propriété intellectuelle</h2><p>Le site, sa marque Scanalis et ses contenus sont la propriété d'AMN CONSEIL. Toute reproduction sans autorisation est interdite.</p></div>`;
+<h2>Propriété intellectuelle</h2><p>Le site, sa marque Cyberalis et ses contenus sont la propriété d'AMN CONSEIL. Toute reproduction sans autorisation est interdite.</p></div>`;
 
 export const confidentialite = html`<div class="card"><div class="k">RGPD</div><h1 style="font-size:32px">Politique de confidentialité</h1>
 <h2>Responsable du traitement</h2>${ED}
@@ -17,7 +17,7 @@ export const confidentialite = html`<div class="card"><div class="k">RGPD</div><
 <h2>Cookies</h2><p>Un seul cookie technique de session (connexion) et un cookie de parrainage de 30 jours. Aucun traceur publicitaire ni mesure d'audience tierce.</p></div>`;
 
 export const cgu = html`<div class="card"><div class="k">Conditions</div><h1 style="font-size:32px">Conditions générales d'utilisation et de vente</h1>
-<h2>1. Objet</h2><p>Scanalis, édité par AMN CONSEIL, analyse la configuration de sécurité de sites web et fournit des recommandations. ${ED}</p>
+<h2>1. Objet</h2><p>Cyberalis, édité par AMN CONSEIL, analyse la configuration de sécurité de sites web et fournit des recommandations. ${ED}</p>
 <h2>2. Analyses passives</h2><p>L'analyse passive consulte uniquement des informations publiques (page d'accueil, en-têtes, DNS, journaux de certificats), comme le ferait un navigateur. Elle peut viser tout site.</p>
 <h2>3. Analyses approfondies</h2><p>L'analyse approfondie (ports, fichiers sensibles, vulnérabilités connues) n'est possible que sur un domaine dont l'utilisateur a prouvé le contrôle. L'utilisateur garantit être autorisé à faire tester ce domaine et assume seul les conséquences d'une analyse lancée sans droit (article 323-1 du Code pénal). Aucune exploitation de faille n'est réalisée.</p>
 <h2>4. Crédits et prix</h2><p>Les analyses consomment des crédits achetés par packs, payables par carte via Stripe. Prix en euros TTC. Les crédits n'expirent pas. Une analyse échouée est remboursée automatiquement en crédits. L'offre Pro est un abonnement mensuel résiliable à tout moment, effectif à la fin de la période payée.</p>

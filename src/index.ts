@@ -26,6 +26,14 @@ import { gradeBadge, landing, layout, LOGO, pricing, report, scanForm } from './
 type App = { Bindings: Env; Variables: { user: User | null } };
 const app = new Hono<App>();
 
+// Ancien nom : scanalis.amn-conseil.fr redirige vers cyberalis (sauf webhooks, rappels moteur, API et badges déjà intégrés)
+app.use('*', async (c, next) => {
+  const u = new URL(c.req.url);
+  if (u.hostname === 'scanalis.amn-conseil.fr' && !/^\/(stripe\/|internal\/|api\/v1|badge\/)/.test(u.pathname))
+    return c.redirect(`${c.env.APP_URL}${u.pathname}${u.search}`, 301);
+  await next();
+});
+
 app.use('*', async (c, next) => {
   captureRef(c);
   c.set('user', await currentUser(c));
@@ -230,8 +238,8 @@ ${d.verified_at ? html`<form method="post" action="/scan" data-scan><input type=
 <button class="btn">Lancer l'analyse approfondie${isAdmin(c.env, c.get('user')!.email) ? '' : ` (${COSTS.active} crédits)`}</button></form>
 <p class="mut small" style="margin-top:8px">TLS complet, 100 ports courants, ${'25'} emplacements sensibles (.git, .env, sauvegardes…), modèles nuclei non intrusifs. 3 à 6 minutes.</p>` : html`
 <p>Ajoutez <b>l'une</b> de ces deux preuves, puis cliquez sur Vérifier :</p>
-<p class="mut small">1. Enregistrement DNS TXT</p><pre>_scanalis.${d.hostname}  TXT  "scanalis-verify=${d.verify_token}"</pre>
-<p class="mut small">2. Fichier https://${d.hostname}/.well-known/scanalis-verify.txt contenant :</p><pre>scanalis-verify=${d.verify_token}</pre>
+<p class="mut small">1. Enregistrement DNS TXT</p><pre>_cyberalis.${d.hostname}  TXT  "cyberalis-verify=${d.verify_token}"</pre>
+<p class="mut small">2. Fichier https://${d.hostname}/.well-known/cyberalis-verify.txt contenant :</p><pre>cyberalis-verify=${d.verify_token}</pre>
 <form method="post" action="/domaines/${d.id}/verifier" style="margin-top:12px"><button class="btn">Vérifier</button></form>`}</div>`)}`, 200, 'domaines');
 });
 
@@ -274,7 +282,7 @@ app.post('/stripe/webhook', async (c) => {
 });
 
 // ---------- Pages statiques ----------
-app.get('/bot', (c) => page(c, 'Notre robot', html`<div class="card"><h2>Scanalis/1.0</h2>
+app.get('/bot', (c) => page(c, 'Notre robot', html`<div class="card"><h2>Cyberalis/1.0</h2>
 <p>Ce robot effectue, à la demande d'un utilisateur, une analyse <b>passive</b> : il charge la page d'accueil, /.well-known/security.txt et consulte les DNS publics, comme un navigateur. Aucune tentative d'intrusion.</p>
 <p>Les analyses approfondies ne visent que des domaines dont le propriétaire a prouvé le contrôle.</p>
 <p>Contact abus : <a href="mailto:aam@amn-conseil.fr">aam@amn-conseil.fr</a></p></div>`));

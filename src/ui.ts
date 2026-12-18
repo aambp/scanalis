@@ -7,7 +7,7 @@ import { docFor } from './help';
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString> | string;
 
-export const LOGO = raw(`<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22407f"/><stop offset="1" stop-color="#15254a"/></linearGradient></defs><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="url(#lg)"/><circle cx="15" cy="14" r="5" fill="none" stroke="#2aa39c" stroke-width="2.6"/><path d="m18.6 17.6 4 4" stroke="#2aa39c" stroke-width="2.6" stroke-linecap="round"/></svg>`);
+export const LOGO = raw(`<svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lgc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2ad4c0"/><stop offset="1" stop-color="#2a9fd6"/></linearGradient></defs><path d="M32 4 9 13v16c0 15 10 26 23 31 13-5 23-16 23-31V13z" fill="#0b1630" stroke="url(#lgc)" stroke-width="3.4"/><path d="M19 31h8l4-9 5 17 4-8h5" fill="none" stroke="url(#lgc)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
 
 const I = (d: string) => raw(`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`);
 export const ICON = {
@@ -49,7 +49,7 @@ a{color:var(--a)}.ico{width:20px;height:20px;fill:none;stroke:currentColor;strok
 header{position:sticky;top:12px;z-index:20;margin:12px auto 0;max-width:1160px;padding:0 16px}
 .nav{display:flex;align-items:center;gap:10px;height:62px;padding:0 10px 0 16px;border-radius:18px;background:var(--hdr);backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--line);box-shadow:0 10px 30px var(--shd),inset 0 1px 0 rgba(255,255,255,.05)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.02em;color:var(--txt);text-decoration:none;margin-right:10px}.brand span{display:flex;flex-direction:column;line-height:1}
-.brand i{font:600 9.5px var(--mono);font-style:normal;letter-spacing:.16em;color:var(--a);text-transform:uppercase;margin-top:4px}.brand svg{filter:drop-shadow(0 0 10px rgba(42,212,192,.45))}
+.brand .acc{color:var(--a);font-weight:800}.brand span{display:block}.brand i{display:block;font:600 9.5px var(--mono);font-style:normal;letter-spacing:.16em;color:var(--a);text-transform:uppercase;margin-top:4px}.brand svg{filter:drop-shadow(0 0 10px rgba(42,212,192,.45))}
 .tabs{display:flex;gap:2px;padding:4px;border-radius:13px;background:var(--tabs);border:1px solid var(--line)}
 .nl{display:flex;align-items:center;gap:7px;color:var(--mut);text-decoration:none;font-weight:600;font-size:13.5px;padding:7px 12px;border-radius:10px;transition:.15s}.nl .ico{width:17px;height:17px}
 .nl:hover{color:var(--txt)}.nl.on{color:var(--txt);background:var(--card);box-shadow:0 1px 2px var(--shd),inset 0 0 0 1px var(--line2)}.nl.on .ico{color:var(--a)}
@@ -63,7 +63,7 @@ details.me{position:relative}details.me summary{list-style:none;cursor:pointer}d
 .menu a,.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:10px;color:var(--txt);text-decoration:none;font:600 13.5px Inter,system-ui;background:none;border:0;cursor:pointer}.menu .ico{width:17px;height:17px;color:var(--mut)}
 .menu a:hover,.menu button:hover{background:var(--tabs)}.menu form{margin:6px 0 0;padding-top:6px;border-top:1px solid var(--line)}.menu button{color:var(--bad)}.menu button .ico{color:var(--bad)}
 [data-theme=light] .pill.adm{color:#05514b;box-shadow:inset 0 0 0 1px rgba(15,169,154,.45)}[data-theme=light] .brand svg{filter:none}
-@media(max-width:760px){.nl span{display:none}.brand i{display:none}.nav{gap:6px}}
+@media(max-width:760px){.nl span{display:none}.brand .acc{color:var(--a);font-weight:800}.brand span{display:block}.brand i{display:block;display:none}.nav{gap:6px}}
 .sp{flex:1}.pill{display:inline-flex;align-items:center;gap:6px;font:700 12.5px var(--mono);padding:7px 12px;border-radius:99px;background:rgba(42,212,192,.12);color:var(--a);text-decoration:none;box-shadow:inset 0 0 0 1px rgba(42,212,192,.3)}
 .pill.adm{background:linear-gradient(135deg,rgba(42,212,192,.25),rgba(42,159,214,.25));color:#dffcf8;box-shadow:inset 0 0 0 1px rgba(42,212,192,.5),0 0 18px rgba(42,212,192,.25)}
 main{padding:30px 0 80px;animation:pg .5s ease-out}@keyframes pg{from{opacity:0;transform:translateY(10px)}}
@@ -182,7 +182,7 @@ const pad=n=>String(n).padStart(2,'0');const clock=setInterval(()=>{const s=Math
 const add=(tag,msg,level)=>{const e=document.createElement('div');e.className=level||'dim';const ts=document.createElement('span');ts.className='ts';ts.textContent=((Date.now()-t0)/1000).toFixed(2).padStart(6,'0');const tg=document.createElement('span');tg.className='tg';tg.textContent='['+tag+']';e.append(ts,tg,document.createTextNode(' '+msg));term.appendChild(e);while(term.children.length>40)term.firstChild.remove();
 const meta=['DNS','HTTP','INIT','CT','FINGERPRINT','SCORE','DONE'].includes(tag);if(meta){}else if(level==='ok'){cnt.ok++}else if(level==='warn'){cnt.warn++}else if(level==='bad'){cnt.bad++}
 document.getElementById('cO').textContent=cnt.ok;document.getElementById('cW').textContent=cnt.warn;document.getElementById('cX').textContent=cnt.bad;st.textContent=msg.slice(0,70)};
-add('INIT','$ scanalis --target '+host+' --mode passive','dim');
+add('INIT','$ cyberalis --target '+host+' --mode passive','dim');
 (async()=>{try{const r=await fetch(form.getAttribute('action')+'/stream',{method:'POST',body:new FormData(form)});if(!r.ok&&!(r.headers.get('content-type')||'').includes('ndjson')){const j=await r.json().catch(()=>({message:'Erreur '+r.status}));done={t:'error',message:j.message};return}
 const rd=r.body.getReader(),dec=new TextDecoder();let buf='';for(;;){const{value,done:d}=await rd.read();if(d)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf(NL))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(!l.trim())continue;const o=JSON.parse(l);if(o.t==='log')q.push(o);else done=o}}
 if(!done)done={t:'error',message:'Connexion interrompue.'}}catch(e){done={t:'error',message:'Connexion impossible.'}}})();
@@ -202,10 +202,10 @@ export type LayoutOpts = { user?: { email: string } | null; balance?: number; ad
 export function layout(title: string, body: H, o: LayoutOpts = {}) {
   const nl = (href: string, label: string, key: string, cls = '', ic: any = '') => html`<a class="nl ${cls} ${key && o.active === key ? 'on' : ''}" href="${href}">${ic}<span>${label}</span></a>`;
   return html`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Scanalis</title><meta name="description" content="Vérifiez la sécurité de votre site web : note de A à F et correctifs prêts à copier.">
+<title>${title} · Cyberalis</title><meta name="description" content="Vérifiez la sécurité de votre site web : note de A à F et correctifs prêts à copier.">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("sc-theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#15254a">${CSS}
 ${o.sitekey ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}</head><body>
-<header><div class="wrap nav"><a class="brand" href="/">${LOGO}<span>Scanalis<i>by AMN</i></span></a>
+<header><div class="wrap nav"><a class="brand" href="/">${LOGO}<span>Cyber<b class="acc">alis</b><i>by AMN</i></span></a>
 <nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/parc', 'Parc', 'parc', 'hide-m', ICON.shield)}${nl('/comparer', 'Comparer', 'comparer', 'hide-m', ICON.radar)}${nl('/domaines', 'Domaines', 'domaines', '', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}` : html`${nl('/#fonctions', 'Fonctions', '', 'hide-m', ICON.grid)}${nl('/#tarifs', 'Tarifs', '', '', ICON.coin)}${nl('/api', 'API', '', 'hide-m', ICON.code)}`}</nav>
 <span class="sp"></span>
 <button class="iconbtn" id="theme" type="button" title="Thème clair / sombre" aria-label="Changer de thème"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
@@ -216,7 +216,7 @@ ${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/compte#credits"><
 <form method="post" action="/deconnexion"><button>${ICON.logout} Déconnexion</button></form></div></details>`
     : html`<a class="btn sm" href="/connexion">Se connecter</a>`}
 </div></header><main><div class="wrap">${body}</div></main>
-<footer><div class="wrap">${LOGO}<span>Scanalis — un service AMN CONSEIL</span><span class="sp"></span><a href="/aide">Aide</a><a href="/api">API</a><a href="/bot">Notre robot</a><a href="/cgu">CGU</a><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></div></footer>
+<footer><div class="wrap">${LOGO}<span>Cyberalis — un service AMN CONSEIL</span><span class="sp"></span><a href="/aide">Aide</a><a href="/api">API</a><a href="/bot">Notre robot</a><a href="/cgu">CGU</a><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></div></footer>
 <div id="ov"><canvas id="mx"></canvas><div class="cy"><div class="side">
 <div class="radar"><i class="sweep"></i><i class="blip b1"></i><i class="blip b2"></i><i class="blip b3"></i></div>
 <div class="glitch" data-t="SCAN EN COURS">SCAN EN COURS</div><div class="tgt">cible <b id="tg">—</b></div>
@@ -280,8 +280,8 @@ export function report(r: ScanResult, meta: { date: number; shareUrl?: string; o
   r.checks.forEach((c) => c.category !== 'a11y' && c.status in counts && counts[c.status as keyof typeof counts]++);
   const byCat = (cat: Category) => r.checks.filter((c) => c.category === cat).sort((a, b) => rank(a) - rank(b));
   const catPct = (cat: Category) => { const cs = byCat(cat).filter((c) => c.status !== 'info'); return cs.length ? Math.round((cs.filter((c) => c.status === 'pass').length / cs.length) * 100) : 100; };
-  return html`${b.name || b.logo ? html`<div class="card brandbar" style="--bc:${b.color ?? '#2ad4c0'}"><div class="row">${b.logo ? html`<img src="${b.logo}" alt="" style="height:36px;max-width:160px;object-fit:contain">` : ''}<b>${b.name ?? ''}</b><span class="sp"></span><span class="mut small">Audit réalisé avec Scanalis</span></div></div>` : ''}
-<div class="cover" style="${b.color ? `border-left-color:${b.color}` : ''}"><div class="row" style="justify-content:space-between">${b.logo ? html`<img src="${b.logo}" alt="" style="height:48px;max-width:220px;object-fit:contain">` : LOGO}<b>${b.name ?? 'Scanalis · AMN CONSEIL'}</b></div>
+  return html`${b.name || b.logo ? html`<div class="card brandbar" style="--bc:${b.color ?? '#2ad4c0'}"><div class="row">${b.logo ? html`<img src="${b.logo}" alt="" style="height:36px;max-width:160px;object-fit:contain">` : ''}<b>${b.name ?? ''}</b><span class="sp"></span><span class="mut small">Audit réalisé avec Cyberalis</span></div></div>` : ''}
+<div class="cover" style="${b.color ? `border-left-color:${b.color}` : ''}"><div class="row" style="justify-content:space-between">${b.logo ? html`<img src="${b.logo}" alt="" style="height:48px;max-width:220px;object-fit:contain">` : LOGO}<b>${b.name ?? 'Cyberalis · AMN CONSEIL'}</b></div>
 <h1>Rapport de sécurité</h1><h2>${r.hostname}</h2><p>Note ${r.grade} — ${r.score}/100</p><p class="mut">${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })}</p>
 <p class="mut small">Analyse passive des éléments publiquement accessibles. Document confidentiel.</p></div>
 <div class="card"><div class="row" style="gap:28px;align-items:center">${ring(r.grade, r.score)}

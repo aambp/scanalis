@@ -1,4 +1,4 @@
-"""Moteur d'analyse approfondie Scanalis.
+"""Moteur d'analyse approfondie Cyberalis.
 POST /scan {host, scan_id, token, callback} -> 202, puis renvoie les résultats au Worker (callback).
 Aucune exploitation : protocoles TLS, ports courants, fichiers sensibles exposés, modèles nuclei non intrusifs.
 """
@@ -6,7 +6,7 @@ import json, socket, ssl, subprocess, threading, time, urllib.request, urllib.er
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-UA = 'Scanalis/1.0 (+https://scanalis.amn-conseil.fr/bot)'
+UA = 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)'
 
 def chk(id, cat, title, status, weight, detail, fix=None):
     d = {'id': id, 'category': cat, 'title': title, 'status': status, 'weight': weight, 'detail': detail}
@@ -209,5 +209,5 @@ class H(BaseHTTPRequestHandler):
         self.send_response(202); self.end_headers(); self.wfile.write(b'accepted')
 
 if __name__ == '__main__':
-    print('Scanalis engine on :8080')
+    print('Cyberalis engine on :8080')
     ThreadingHTTPServer(('0.0.0.0', 8080), H).serve_forever()

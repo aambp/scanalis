@@ -1,4 +1,4 @@
-// Gabarit HTML des e-mails Scanalis (tables + styles en ligne : compatible Gmail, Outlook, Apple Mail)
+// Gabarit HTML des e-mails Cyberalis (tables + styles en ligne : compatible Gmail, Outlook, Apple Mail)
 import type { Env } from './lib';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -24,7 +24,7 @@ export function emailHtml(env: Env, m: MailContent) {
 <tr><td style="background:#0b1530;background-image:linear-gradient(135deg,#0b1530 0%,#15254a 55%,#0f5e63 100%);border-radius:18px 18px 0 0;padding:26px 32px">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
     <td style="vertical-align:middle"><img src="${logo}" width="40" height="40" alt="" style="display:block;border:0"></td>
-    <td style="vertical-align:middle;padding-left:12px"><div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:-.3px">Scanalis</div>
+    <td style="vertical-align:middle;padding-left:12px"><div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:-.3px">Cyber<span style="color:#2ad4c0">alis</span></div>
     <div style="font-size:10px;font-weight:700;color:#2ad4c0;letter-spacing:2px;text-transform:uppercase;margin-top:2px">Sécurité web · by AMN</div></td>
   </tr></table>
 </td></tr>
@@ -38,8 +38,8 @@ export function emailHtml(env: Env, m: MailContent) {
   ${m.body ? `<div style="margin-top:22px;font-size:14px;line-height:1.6;color:#3b4a66">${m.body}</div>` : ''}
 </td></tr>
 <tr><td style="padding:22px 32px 0;text-align:center;font-size:12px;line-height:1.6;color:#7b89a3">
-  Scanalis — un service <b>AMN CONSEIL</b> · Les Ulis, France<br>
-  <a href="${env.APP_URL}" style="color:#0f9f92;text-decoration:none">scanalis.amn-conseil.fr</a> · <a href="${env.APP_URL}/aide" style="color:#0f9f92;text-decoration:none">Centre d'aide</a> · <a href="${env.APP_URL}/confidentialite" style="color:#0f9f92;text-decoration:none">Confidentialité</a>
+  Cyberalis — un service <b>AMN CONSEIL</b> · Les Ulis, France<br>
+  <a href="${env.APP_URL}" style="color:#0f9f92;text-decoration:none">cyberalis.amn-conseil.fr</a> · <a href="${env.APP_URL}/aide" style="color:#0f9f92;text-decoration:none">Centre d'aide</a> · <a href="${env.APP_URL}/confidentialite" style="color:#0f9f92;text-decoration:none">Confidentialité</a>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }

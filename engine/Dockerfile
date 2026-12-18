@@ -1,4 +1,4 @@
-# Moteur d'analyse approfondie Scanalis (Cloudflare Container)
+# Moteur d'analyse approfondie Cyberalis (Cloudflare Container)
 FROM golang:1-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends libpcap-dev && rm -rf /var/lib/apt/lists/*
 ENV CGO_ENABLED=1

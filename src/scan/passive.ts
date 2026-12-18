@@ -6,7 +6,7 @@ import { cmsChecks, detectTech, type Tech } from './cms';
 import { privacyChecks } from './privacy';
 import type { Check, ScanResult } from './types';
 
-const UA = 'Scanalis/1.0 (+https://scanalis.amn-conseil.fr/bot)';
+const UA = 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)';
 const T = (ms: number) => AbortSignal.timeout(ms);
 
 export type Log = (tag: string, msg: string, level?: 'ok' | 'warn' | 'bad' | 'dim') => void;

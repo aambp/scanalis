@@ -17,10 +17,10 @@ export async function requestMagicLink(env: Env, emailRaw: string) {
   const token = randomToken();
   await env.DB.prepare('INSERT INTO magic_links (token_hash, email, expires_at) VALUES (?,?,?)').bind(await sha256(token), email, now() + 15 * 60_000).run();
   const link = `${env.APP_URL}/auth/verify?t=${token}`;
-  await sendBranded(env, email, 'Votre lien de connexion Scanalis', {
+  await sendBranded(env, email, 'Votre lien de connexion Cyberalis', {
     preheader: 'Votre lien de connexion sécurisé, valable 15 minutes.',
     title: 'Connexion à votre espace',
-    intro: 'Bonjour,<br>Cliquez sur le bouton ci-dessous pour vous connecter à Scanalis. Aucun mot de passe nécessaire.',
+    intro: 'Bonjour,<br>Cliquez sur le bouton ci-dessous pour vous connecter à Cyberalis. Aucun mot de passe nécessaire.',
     button: { label: 'Me connecter', url: link },
     note: `Ce lien est valable <b>15 minutes</b> et ne fonctionne qu'une fois.<br>Si le bouton ne marche pas, copiez cette adresse dans votre navigateur :<br><span style="word-break:break-all;color:#0f9f92">${link}</span>`,
     body: '<div style="padding:12px 14px;background:#f4f7fb;border-radius:10px;font-size:13px;color:#6b7a94">🔒 Vous n\'êtes pas à l\'origine de cette demande ? Ignorez simplement cet e-mail : personne ne pourra se connecter sans ce lien.</div>',

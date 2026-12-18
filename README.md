@@ -1,4 +1,4 @@
-# Scanalis
+# Cyberalis
 
 SaaS AMN CONSEIL de vérification de la sécurité d'un site web — note A→F, correctifs copiables, crédits payants (Stripe).
 Spec : `docs/2026-12-17-scanalis-design.md`.
@@ -26,7 +26,7 @@ npx wrangler secret put STRIPE_WEBHOOK_SECRET
 npx wrangler secret put TURNSTILE_SECRET   # + var TURNSTILE_SITEKEY (optionnel)
 npm run deploy:prod                    # = migrations D1 remote + deploy (commande Workers Builds)
 ```
-Webhook Stripe : `https://scanalis.amn-conseil.fr/stripe/webhook`, événement `checkout.session.completed`.
+Webhook Stripe : `https://cyberalis.amn-conseil.fr/stripe/webhook`, événement `checkout.session.completed`.
 
 ## Crédits
 Grand livre append-only `credit_ledger` (solde = SUM). Débit atomique avec la création du scan (batch D1), remboursement unique en cas d'échec (index unique), achats idempotents (`stripe_session_id` unique + `stripe_events`).
@@ -35,7 +35,7 @@ Grand livre append-only `credit_ledger` (solde = SUM). Débit atomique avec la c
 `npx tsx scripts/live.mts`
 
 ## Fonctionnalités
-Analyse passive (HTTPS, en-têtes, cookies, CMS/extensions WordPress obsolètes, PHP, RGPD, DNS/e-mail) · essai gratuit sans compte (3/jour/IP, aperçu) · badge SVG public · PDF avec page de garde · parrainage (+5/+5, plafond 20) · historique de note · surveillance + e-mail + webhook Slack/Teams/Discord · API `/api/v1` (clés `sk_scanalis_…`, doc `/api`) · super admin `/admin` (`ADMIN_EMAILS`).
+Analyse passive (HTTPS, en-têtes, cookies, CMS/extensions WordPress obsolètes, PHP, RGPD, DNS/e-mail) · essai gratuit sans compte (3/jour/IP, aperçu) · badge SVG public · PDF avec page de garde · parrainage (+5/+5, plafond 20) · historique de note · surveillance + e-mail + webhook Slack/Teams/Discord · API `/api/v1` (clés `sk_cyberalis_…`, doc `/api`) · super admin `/admin` (`ADMIN_EMAILS`).
 
 ## TODO
 - Audit accessibilité RGAA (axe-core via Browser Rendering).

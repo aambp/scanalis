@@ -27,7 +27,7 @@ export async function runA11y(env: Env, u: User, scanId: string): Promise<{ ok: 
   try {
     browser = await puppeteer.launch(env.BROWSER as any);
     const page = await browser.newPage();
-    await page.setUserAgent('Mozilla/5.0 (compatible; Scanalis/1.0; +https://scanalis.amn-conseil.fr/bot)');
+    await page.setUserAgent('Mozilla/5.0 (compatible; Cyberalis/1.0; +https://cyberalis.amn-conseil.fr/bot)');
     await page.setViewport({ width: 1280, height: 900 });
     await page.goto(r.finalUrl ?? `https://${s.hostname}/`, { waitUntil: 'networkidle2', timeout: 25000 });
     await page.addScriptTag({ url: AXE });
