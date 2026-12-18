@@ -2,6 +2,7 @@ import { html, raw } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import { CATEGORY_LABEL, type Category, type Check, type ScanResult } from './scan/types';
 import { PACKS, COSTS } from './lib';
+import { aiButton } from './pro';
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString> | string;
 
@@ -148,6 +149,9 @@ footer{color:var(--mut);font-size:13px;padding:28px 0;border-top:1px solid var(-
 .t-bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--a);transform-origin:left}.toast.bad .t-bar{background:var(--bad)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:720px){.nl.hide-m{display:none}.chk .body{padding-left:2px}}
+.ai-out{margin-top:10px}.ai-out .aibox{border:1px solid var(--line2);background:linear-gradient(135deg,rgba(42,212,192,.07),rgba(42,159,214,.05));border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.65}
+.aibox p{margin:0 0 8px;color:var(--txt)}.aibox h4{margin:10px 0 4px;font-size:14px;color:var(--a)}.aibox ol,.aibox ul{margin:0 0 8px;padding-left:20px}.aibox pre{margin:6px 0 10px}
+.ai-btn{color:var(--a)!important}.brandbar{border-top:3px solid var(--bc);padding:14px 20px}
 .cover{display:none}
 @media print{html,body{background:#fff!important;color:#14203b}body:before{display:none}header,footer,.noprint,#ov{display:none!important}
 .card{background:#fff;box-shadow:none;border:1px solid #dde3ee;animation:none;break-inside:avoid;backdrop-filter:none}main{animation:none}.mut,.chk .body p{color:#555}pre{background:#f3f5f9;color:#14203b}
@@ -157,10 +161,13 @@ footer{color:var(--mut);font-size:13px;padding:28px 0;border-top:1px solid var(-
 
 const SCRIPT = raw(`<script>
 function toast(msg,ok=true,opts={}){document.querySelectorAll('.toast').forEach(x=>x.remove());const wait=ok&&/…$/.test(msg);const ms=opts.duration??(wait?0:ok?4000:7000);const t=document.createElement('div');t.className='toast'+(ok?'':' bad')+(wait?' wait':'');t.setAttribute('role',ok?'status':'alert');const ic=wait?'<span class="t-spin"></span>':ok?'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24"><path d="M12 7v6M12 16.5v.5"/></svg>';t.innerHTML='<span class="t-ic">'+ic+'</span><span class="t-msg"></span><span class="t-act"></span><button class="t-x" aria-label="Fermer">×</button>'+(ms?'<i class="t-bar"></i>':'');t.querySelector('.t-msg').textContent=msg;let timer,left=ms,start;const close=()=>{clearTimeout(timer);t.classList.add('out');setTimeout(()=>t.remove(),180)};for(const a of opts.actions||[]){const b=document.createElement('button');b.className='t-btn';b.textContent=a.label;b.onclick=async()=>{close();try{await a.onClick?.()}catch(e){toast(e.message,false)}};t.querySelector('.t-act').appendChild(b)}t.querySelector('.t-x').onclick=close;const bar=t.querySelector('.t-bar');const run=()=>{if(!ms)return;start=Date.now();timer=setTimeout(close,left);if(bar){bar.style.transition='transform '+left+'ms linear';bar.style.transform='scaleX(0)'}};const pause=()=>{if(!ms||!start)return;clearTimeout(timer);left-=Date.now()-start;start=0;if(bar){bar.style.transition='none';bar.style.transform='scaleX('+left/ms+')'}};t.onmouseenter=pause;t.onmouseleave=run;t.addEventListener('focusin',pause);t.addEventListener('focusout',run);document.body.appendChild(t);requestAnimationFrame(()=>requestAnimationFrame(run));return{close}}
-(()=>{const u=new URL(location.href),ok=u.searchParams.get('ok'),err=u.searchParams.get('err');if(ok||err){toast(ok||err,!!ok);u.searchParams.delete('ok');u.searchParams.delete('err');history.replaceState(null,'',u.pathname+(u.search||''))}})();
+(()=>{const u=new URL(location.href),ok=u.searchParams.get('ok'),err=u.searchParams.get('err');if(ok||err){toast(ok||err,!!ok);u.searchParams.delete('ok');u.searchParams.delete('err');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash)}})();
 document.querySelectorAll('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.textContent='Copier';b.onclick=()=>{navigator.clipboard.writeText(p.firstChild.textContent.trim());b.textContent='Copié ✓';toast('Correctif copié')};p.appendChild(b)});
 document.getElementById('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;try{localStorage.setItem('sc-theme',t)}catch(e){}};
 addEventListener('click',e=>{document.querySelectorAll('details.me[open]').forEach(d=>{if(!d.contains(e.target))d.removeAttribute('open')})});
+function md(t){const out=document.createElement('div');out.className='aibox';const parts=t.split(String.fromCharCode(96).repeat(3));parts.forEach((p,i)=>{if(i%2){const pre=document.createElement('pre');pre.textContent=p.replace(/^[a-z]*/,'').trim();out.appendChild(pre);return}let list=null;p.split(NL).forEach(l=>{const s=l.trim();if(!s){list=null;return}const m=s.match(/^([0-9]+[.)]|[-*•])[ ]+(.*)/);const node=document.createElement(m?'li':(/^[*][*][^*]+[*][*]:?$/.test(s)||/^#+ /.test(s)?'h4':'p'));const txt=(m?m[2]:s).replace(/^#+ /,'');txt.split('**').forEach((seg,k)=>{if(k%2){const b=document.createElement('b');b.textContent=seg;node.appendChild(b)}else node.appendChild(document.createTextNode(seg))});if(m){if(!list){list=document.createElement(/[0-9]/.test(m[1])?'ol':'ul');out.appendChild(list)}if(/[0-9]/.test(m[1]))node.value=parseInt(m[1]);list.appendChild(node)}else{list=null;out.appendChild(node)}})});return out}
+document.querySelectorAll('.ai-btn').forEach(b=>b.addEventListener('click',async()=>{const o=b.nextElementSibling;b.disabled=true;b.textContent='✦ Analyse par l’IA…';try{const r=await fetch('/scan/'+b.dataset.sid+'/ai/'+encodeURIComponent(b.dataset.check),{method:'POST'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Erreur');o.innerHTML='';o.appendChild(md(j.text));b.remove()}catch(e){toast(e.message,false);b.disabled=false;b.textContent='✦ Expliquer avec l’IA'}}));
+document.querySelectorAll('form[data-wait]').forEach(f=>f.addEventListener('submit',()=>{toast('Analyse en cours…');f.querySelector('button').disabled=true}));
 const ov=document.getElementById('ov');let mxOn=false;
 function matrix(){if(mxOn||matchMedia('(prefers-reduced-motion: reduce)').matches)return;mxOn=true;const c=document.getElementById('mx'),x=c.getContext('2d');const f=()=>{c.width=innerWidth;c.height=innerHeight};f();addEventListener('resize',f);const ch='01アイウエオカキクケコサシスセソ<>/{}#$%&*ABCDEF0123456789'.split(''),fs=15;let d=Array(Math.ceil(innerWidth/fs)).fill(0).map(()=>Math.random()*-50);setInterval(()=>{x.fillStyle='rgba(3,7,15,.12)';x.fillRect(0,0,c.width,c.height);x.font=fs+'px monospace';d.forEach((y,i)=>{x.fillStyle=Math.random()>.975?'#e9fffa':'#1fbf9f';x.fillText(ch[Math.random()*ch.length|0],i*fs,y*fs);d[i]=y*fs>c.height&&Math.random()>.975?0:y+1})},45)}
 function openOv(host,title){ov.classList.add('on');requestAnimationFrame(()=>ov.classList.add('in'));document.getElementById('tg').textContent=host||'—';const g=ov.querySelector('.glitch');g.textContent=title;g.dataset.t=title;matrix();document.getElementById('term').innerHTML='';['cO','cW','cX'].forEach(i=>document.getElementById(i).textContent='0')}
@@ -197,7 +204,7 @@ export function layout(title: string, body: H, o: LayoutOpts = {}) {
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("sc-theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#15254a">${CSS}
 ${o.sitekey ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}</head><body>
 <header><div class="wrap nav"><a class="brand" href="/">${LOGO}<span>Scanalis<i>by AMN</i></span></a>
-<nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/domaines', 'Domaines', 'domaines', '', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}` : html`${nl('/#fonctions', 'Fonctions', '', 'hide-m', ICON.grid)}${nl('/#tarifs', 'Tarifs', '', '', ICON.coin)}${nl('/api', 'API', '', 'hide-m', ICON.code)}`}</nav>
+<nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/parc', 'Parc', 'parc', 'hide-m', ICON.shield)}${nl('/comparer', 'Comparer', 'comparer', 'hide-m', ICON.radar)}${nl('/domaines', 'Domaines', 'domaines', '', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}` : html`${nl('/#fonctions', 'Fonctions', '', 'hide-m', ICON.grid)}${nl('/#tarifs', 'Tarifs', '', '', ICON.coin)}${nl('/api', 'API', '', 'hide-m', ICON.code)}`}</nav>
 <span class="sp"></span>
 <button class="iconbtn" id="theme" type="button" title="Thème clair / sombre" aria-label="Changer de thème"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
 ${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/compte#credits"><span class="dot"></span>${o.admin ? '∞ Illimité' : `${o.balance ?? 0} crédit${(o.balance ?? 0) > 1 ? 's' : ''}`}</a>
@@ -207,7 +214,7 @@ ${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/compte#credits"><
 <form method="post" action="/deconnexion"><button>${ICON.logout} Déconnexion</button></form></div></details>`
     : html`<a class="btn sm" href="/connexion">Se connecter</a>`}
 </div></header><main><div class="wrap">${body}</div></main>
-<footer><div class="wrap">${LOGO}<span>Scanalis — un service AMN CONSEIL</span><span class="sp"></span><a href="/bot">Notre robot</a><a href="/cgu">CGU</a></div></footer>
+<footer><div class="wrap">${LOGO}<span>Scanalis — un service AMN CONSEIL</span><span class="sp"></span><a href="/aide">Aide</a><a href="/api">API</a><a href="/bot">Notre robot</a><a href="/cgu">CGU</a><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></div></footer>
 <div id="ov"><canvas id="mx"></canvas><div class="cy"><div class="side">
 <div class="radar"><i class="sweep"></i><i class="blip b1"></i><i class="blip b2"></i><i class="blip b3"></i></div>
 <div class="glitch" data-t="SCAN EN COURS">SCAN EN COURS</div><div class="tgt">cible <b id="tg">—</b></div>
@@ -264,12 +271,15 @@ function ring(grade: string, score: number) {
   return raw(`<div class="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="64" fill="none" style="stroke:var(--trk)" stroke-width="9"/><circle cx="75" cy="75" r="64" fill="none" stroke="${GCOL[grade] ?? '#888'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="filter:drop-shadow(0 0 8px ${GCOL[grade] ?? '#888'})"/></svg><b style="color:${GCOL[grade]}">${grade}</b><small>${score}/100</small></div>`);
 }
 
-export function report(r: ScanResult, meta: { date: number; shareUrl?: string; owner: boolean; scanId: string }) {
+export type Brand = { name?: string | null; color?: string | null; logo?: string | null };
+export function report(r: ScanResult, meta: { date: number; shareUrl?: string; owner: boolean; scanId: string; brand?: Brand }) {
+  const b = meta.brand ?? {};
   const counts = { fail: 0, warn: 0, pass: 0 };
   r.checks.forEach((c) => c.status in counts && counts[c.status as keyof typeof counts]++);
   const byCat = (cat: Category) => r.checks.filter((c) => c.category === cat).sort((a, b) => rank(a) - rank(b));
   const catPct = (cat: Category) => { const cs = byCat(cat).filter((c) => c.status !== 'info'); return cs.length ? Math.round((cs.filter((c) => c.status === 'pass').length / cs.length) * 100) : 100; };
-  return html`<div class="cover"><div class="row" style="justify-content:space-between">${LOGO}<b>Scanalis · AMN CONSEIL</b></div>
+  return html`${b.name || b.logo ? html`<div class="card brandbar" style="--bc:${b.color ?? '#2ad4c0'}"><div class="row">${b.logo ? html`<img src="${b.logo}" alt="" style="height:36px;max-width:160px;object-fit:contain">` : ''}<b>${b.name ?? ''}</b><span class="sp"></span><span class="mut small">Audit réalisé avec Scanalis</span></div></div>` : ''}
+<div class="cover" style="${b.color ? `border-left-color:${b.color}` : ''}"><div class="row" style="justify-content:space-between">${b.logo ? html`<img src="${b.logo}" alt="" style="height:48px;max-width:220px;object-fit:contain">` : LOGO}<b>${b.name ?? 'Scanalis · AMN CONSEIL'}</b></div>
 <h1>Rapport de sécurité</h1><h2>${r.hostname}</h2><p>Note ${r.grade} — ${r.score}/100</p><p class="mut">${new Date(meta.date).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })}</p>
 <p class="mut small">Analyse passive des éléments publiquement accessibles. Document confidentiel.</p></div>
 <div class="card"><div class="row" style="gap:28px;align-items:center">${ring(r.grade, r.score)}
@@ -283,14 +293,14 @@ ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writ
 <form method="post" action="/scan" data-scan><input type="hidden" name="host" value="${r.hostname}"><input type="hidden" name="kind" value="passive"><button class="btn" style="width:100%">Relancer</button></form>
 </div>` : ''}</div>
 <div class="cats">${ORDER.filter((cat) => byCat(cat).length).map((cat) => { const p = catPct(cat); return html`<a class="cat ${p >= 80 ? 'good' : p >= 50 ? 'mid' : 'low'}" href="#c-${cat}"><div class="ct"><span>${CATEGORY_LABEL[cat]}</span><b>${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div></a>`; })}</div></div>
-${ORDER.filter((cat) => byCat(cat).length).map((cat) => html`<div class="card" id="c-${cat}"><div class="k">${byCat(cat).filter((c) => c.status === 'fail').length} critique(s) · ${byCat(cat).length} contrôle(s)</div><h2 style="margin-top:4px">${CATEGORY_LABEL[cat]}</h2>${byCat(cat).map(checkHtml)}</div>`)}`;
+${ORDER.filter((cat) => byCat(cat).length).map((cat) => html`<div class="card" id="c-${cat}"><div class="k">${byCat(cat).filter((c) => c.status === 'fail').length} critique(s) · ${byCat(cat).length} contrôle(s)</div><h2 style="margin-top:4px">${CATEGORY_LABEL[cat]}</h2>${byCat(cat).map((c) => checkHtml(c, meta.owner ? meta.scanId : null))}</div>`)}`;
 }
 
 const rank = (c: Check) => ({ fail: 0, warn: 1, info: 2, pass: 3 })[c.status];
 
-function checkHtml(c: Check) {
+function checkHtml(c: Check, scanId: string | null = null) {
   return html`<details class="chk ${c.status}" ${c.status === 'fail' ? 'open' : ''}><summary><span class="st ${c.status}">${ST[c.status]}</span><b>${c.title}</b></summary>
-<div class="body"><p>${c.detail}</p>${c.fix ? html`<pre>${c.fix}</pre>` : ''}</div></details>`;
+<div class="body"><p>${c.detail}</p>${c.fix ? html`<pre>${c.fix}</pre>` : ''}${scanId && (c.status === 'fail' || c.status === 'warn') ? html`<div class="noprint" style="margin-top:12px">${aiButton(scanId, c.id)}</div>` : ''}</div></details>`;
 }
 
 export const gradeBadge = (g: string | null) => (g ? html`<span class="grade g${g}">${g}</span>` : html`<span class="mut">—</span>`);

@@ -10,6 +10,7 @@
   "containers": [{ "class_name": "Engine", "image": "./engine/Dockerfile", "max_instances": 5, "instance_type": "standard-1" }],
   "durable_objects": { "bindings": [{ "class_name": "Engine", "name": "ENGINE" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Engine"] }],
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true },
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {

@@ -8,11 +8,11 @@ export type RunResult =
   | { ok: false; code: 'busy' | 'credits' | 'failed'; message: string; cost: number };
 
 /** Lance une analyse passive pour un utilisateur (web et API). */
-export async function runUserScan(env: Env, u: User, host: string, log?: Log): Promise<RunResult> {
+export async function runUserScan(env: Env, u: User, host: string, log?: Log, opts: { free?: boolean } = {}): Promise<RunResult> {
   const running = await env.DB.prepare(`SELECT COUNT(*) n FROM scans WHERE user_id=? AND status IN ('queued','running') AND created_at > ?`).bind(u.id, now() - 600_000).first<{ n: number }>();
   if ((running?.n ?? 0) >= 5) return { ok: false, code: 'busy', message: '5 analyses déjà en cours, patientez un instant.', cost: 0 };
   const scanId = uuid();
-  const cost = isAdmin(env, u.email) ? 0 : COSTS.passive;
+  const cost = opts.free || isAdmin(env, u.email) ? 0 : COSTS.passive;
   if (!(await debitAndCreateScan(env, { scanId, userId: u.id, hostname: host, kind: 'passive', cost })))
     return { ok: false, code: 'credits', message: 'Crédits insuffisants.', cost };
   try {

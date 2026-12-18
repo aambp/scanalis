@@ -8,6 +8,8 @@ import { COSTS, type Env, type User, isAdmin, now, randomToken, uuid } from './l
 import { adminRoutes } from './admin';
 import { runActiveScan, runUserScan } from './runscan';
 import { ndjson } from './stream';
+import { cgu, confidentialite, mentions } from './legal';
+import { account, monthlyReports, proAccountCard, proRoutes } from './pro';
 import { checkOwnership } from './ownership';
 import { engineCallback, reapStaleEngineScans } from './engine';
 export { Engine } from './engine';
@@ -37,7 +39,10 @@ const page = async (c: any, title: string, body: any, status = 200, active?: str
   const admin = isAdmin(c.env, user?.email);
   return c.html(layout(title, body, { user, admin, active, balance: user && !admin ? await balance(c.env, user.id) : 0, sitekey: c.env.TURNSTILE_SITEKEY }), status);
 };
-const flash = (c: any, path: string, m: string, ok = true) => c.redirect(`${path}${path.includes('?') ? '&' : '?'}${ok ? 'ok' : 'err'}=${encodeURIComponent(m)}`, 303);
+const flash = (c: any, path: string, m: string, ok = true) => {
+  const [p, hash] = path.split('#');
+  return c.redirect(`${p}${p.includes('?') ? '&' : '?'}${ok ? 'ok' : 'err'}=${encodeURIComponent(m)}${hash ? '#' + hash : ''}`, 303);
+};
 const needUser = (c: any) => (c.get('user') ? null : c.redirect('/connexion'));
 const msg = (t: string, err = false) => html`<div class="alert ${err ? 'err' : ''}">${t}</div>`;
 
@@ -93,6 +98,7 @@ ${scans.results.map((s) => html`<tr><td>${gradeBadge(s.grade)}</td><td>${s.hostn
 <select name="frequency" style="width:170px"><option value="weekly">Hebdomadaire</option><option value="daily">Quotidienne</option></select>
 <input type="text" name="webhook" placeholder="Webhook Slack / Teams / Discord (facultatif)" style="flex-basis:100%"><button class="btn">Surveiller</button></form>
 <p class="mut small">${COSTS.monitor} crédit par contrôle. Alerte e-mail si la note baisse ou si le certificat expire sous 14 jours.</p></div>
+${proAccountCard(await account(c.env, u), isAdmin(c.env, u.email))}
 <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
 <div class="card" style="margin:0"><h2>Parrainage</h2><p class="mut">Invitez vos contacts : ${REFERRAL_BONUS} crédits pour vous et ${REFERRAL_BONUS} pour eux à l'inscription. ${refs?.n ?? 0} filleul(s) à ce jour.</p>
 <pre>${c.env.APP_URL}/?ref=${code}</pre></div>
@@ -160,7 +166,9 @@ app.get('/scan/:id', async (c) => {
   }
   const res = JSON.parse(s.result_json) as ScanResult;
   const hist = await historyChart(c.env, s.user_id, s.hostname, s.id);
-  return page(c, `Rapport ${s.hostname}`, html`${report(res, { date: s.created_at, owner: true, scanId: s.id, shareUrl: s.share_token ? `${c.env.APP_URL}/r/${s.share_token}` : undefined })}${hist}`);
+  const acc = await account(c.env, c.get('user'));
+  const brand = acc.pro ? { name: acc.brand_name, color: acc.brand_color, logo: acc.brand_logo } : undefined;
+  return page(c, `Rapport ${s.hostname}`, html`${report(res, { date: s.created_at, owner: true, scanId: s.id, brand, shareUrl: s.share_token ? `${c.env.APP_URL}/r/${s.share_token}` : undefined })}${hist}`);
 });
 
 app.post('/scan/:id/partage', async (c) => {
@@ -173,7 +181,10 @@ app.get('/r/:token', async (c) => {
   const s = await c.env.DB.prepare(`SELECT * FROM scans WHERE share_token=? AND status='done'`).bind(c.req.param('token')).first<any>();
   if (!s) return page(c, 'Introuvable', msg('Rapport introuvable ou lien révoqué.', true), 404);
   c.header('X-Robots-Tag', 'noindex');
-  return page(c, `Rapport ${s.hostname}`, report(JSON.parse(s.result_json), { date: s.created_at, owner: false, scanId: s.id }));
+  const ow = await c.env.DB.prepare('SELECT id, email FROM users WHERE id=?').bind(s.user_id).first<User>();
+  const acc = await account(c.env, ow);
+  const brand = acc.pro ? { name: acc.brand_name, color: acc.brand_color, logo: acc.brand_logo } : undefined;
+  return page(c, `Rapport ${s.hostname}`, report(JSON.parse(s.result_json), { date: s.created_at, owner: false, scanId: s.id, brand }));
 });
 
 // ---------- Surveillance ----------
@@ -237,6 +248,7 @@ app.post('/domaines/:id/verifier', async (c) => {
 // ---------- Stripe ----------
 app.route('/admin', adminRoutes(page, flash));
 app.route('/', growthRoutes(page, flash));
+app.route('/', proRoutes(page, flash));
 
 app.post('/internal/engine/:id', async (c) => {
   const ok = await engineCallback(c.env, c.req.param('id'), await c.req.json().catch(() => null));
@@ -257,13 +269,14 @@ app.get('/bot', (c) => page(c, 'Notre robot', html`<div class="card"><h2>Scanali
 <p>Les analyses approfondies ne visent que des domaines dont le propriétaire a prouvé le contrôle.</p>
 <p>Contact abus : <a href="mailto:aam@amn-conseil.fr">aam@amn-conseil.fr</a></p></div>`));
 
-app.get('/cgu', (c) => page(c, 'CGU', html`<div class="card"><h2>Conditions générales</h2><p class="mut">Version définitive à venir avant ouverture commerciale.</p>
-<p>Service édité par AMN CONSEIL, SAS au capital de 1 000 €, RCS Evry 988 243 515, Les Ulis. L'utilisateur s'engage à n'analyser que des sites qu'il est autorisé à tester pour les analyses approfondies. Les crédits achetés ne sont pas remboursables, sauf analyse échouée (remboursement automatique).</p></div>`));
+app.get('/cgu', (c) => page(c, 'CGU / CGV', cgu));
+app.get('/mentions-legales', (c) => page(c, 'Mentions légales', mentions));
+app.get('/confidentialite', (c) => page(c, 'Confidentialité', confidentialite));
 
 app.notFound((c) => page(c, 'Introuvable', msg('Page introuvable.', true), 404));
 app.onError((err, c) => { console.error(err); return page(c, 'Erreur', msg('Une erreur est survenue.', true), 500); });
 
 export default {
   fetch: app.fetch,
-  scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(Promise.all([runMonitors(env), reapStaleEngineScans(env)])),
+  scheduled: (_e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(Promise.all([runMonitors(env), reapStaleEngineScans(env), monthlyReports(env, new Date(_e.scheduledTime))])),
 };

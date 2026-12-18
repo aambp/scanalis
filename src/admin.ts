@@ -30,7 +30,7 @@ export function adminRoutes(page: Page, flash: Flash) {
       DB.prepare(`SELECT u.id, u.email, u.created_at,
         COALESCE((SELECT SUM(delta) FROM credit_ledger l WHERE l.user_id=u.id),0) balance,
         (SELECT COUNT(*) FROM scans s WHERE s.user_id=u.id AND s.status='done') scans,
-        (SELECT MAX(created_at) FROM scans s WHERE s.user_id=u.id) last_scan
+        (SELECT MAX(created_at) FROM scans s WHERE s.user_id=u.id) last_scan, u.plan, u.plan_until
         FROM users u WHERE (?1 = '' OR u.email LIKE '%' || ?1 || '%') ORDER BY u.created_at DESC LIMIT 200`).bind(q).all<any>(),
       DB.prepare(`SELECT l.delta, l.note, l.created_at, u.email FROM credit_ledger l JOIN users u ON u.id=l.user_id WHERE l.reason='admin' ORDER BY l.id DESC LIMIT 15`).all<any>(),
     ]);
@@ -51,17 +51,46 @@ export function adminRoutes(page: Page, flash: Flash) {
 <label class="small mut" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="notify" checked> Prévenir par e-mail</label>
 <button class="btn">Créditer</button></form></div>
 
+<div class="card"><h2>Accès Pro</h2>
+<p class="mut small" style="margin-top:-6px">Offrir ou retirer l'offre Pro (parc, comparaison, marque blanche, surveillance incluse, IA étendue). Le compte est créé s'il n'existe pas.</p>
+<form method="post" action="/admin/pro" class="row"><input type="email" name="email" placeholder="client@exemple.fr" required style="flex:2;min-width:220px">
+<select name="months" style="width:190px;flex:none"><option value="1">1 mois</option><option value="3">3 mois</option><option value="12" selected>12 mois</option><option value="0">Sans limite</option><option value="-1">Retirer le Pro</option></select>
+<button class="btn">Appliquer</button></form></div>
+
 <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Utilisateurs</h2>
 <form class="row" method="get" action="/admin"><input type="text" name="q" value="${q}" placeholder="Rechercher un e-mail" style="width:240px"><button class="btn sec sm">Filtrer</button></form></div>
 <div class="tbl"><table><tr><th>E-mail</th><th>Inscrit</th><th>Solde</th><th>Analyses</th><th>Dernière</th><th></th></tr>
 ${users.results.length ? users.results.map((u: any) => html`<tr><td><b>${u.email}</b>${isAdmin(c.env, u.email) ? html` <span class="pill adm" style="padding:2px 8px;font-size:11px">admin</span>` : ''}</td>
-<td class="mut">${fmt(u.created_at)}</td><td><b>${isAdmin(c.env, u.email) ? '∞' : u.balance}</b></td><td>${u.scans}</td><td class="mut">${fmt(u.last_scan)}</td>
+<td class="mut">${fmt(u.created_at)}</td><td><b>${isAdmin(c.env, u.email) ? '∞' : u.balance}</b>${u.plan === 'pro' && (!u.plan_until || u.plan_until > Date.now()) ? html` <span class="st pass" style="min-width:0">PRO${u.plan_until ? ' → ' + new Date(u.plan_until).toLocaleDateString('fr-FR') : ''}</span>` : ''}</td><td>${u.scans}</td><td class="mut">${fmt(u.last_scan)}</td>
 <td style="text-align:right;white-space:nowrap">${[5, 20].map((n) => html`<form method="post" action="/admin/credits" style="display:inline"><input type="hidden" name="email" value="${u.email}"><input type="hidden" name="amount" value="${n}"><input type="hidden" name="notify" value="on"><button class="btn sec sm">+${n}</button></form> `)}</td></tr>`)
       : html`<tr><td colspan="6" class="empty">Aucun utilisateur${q ? ' pour ce filtre' : ''}.</td></tr>`}</table></div></div>
 
 <div class="card"><h2>Dernières attributions</h2>${grants.results.length ? html`<div class="tbl"><table><tr><th>Date</th><th>Utilisateur</th><th>Crédits</th><th>Motif</th></tr>
 ${grants.results.map((g: any) => html`<tr><td class="mut">${fmt(g.created_at)}</td><td>${g.email}</td><td><b style="color:${g.delta > 0 ? 'var(--ok)' : 'var(--bad)'}">${g.delta > 0 ? '+' : ''}${g.delta}</b></td><td class="mut">${g.note ?? ''}</td></tr>`)}</table></div>`
       : html`<p class="empty">Aucune attribution pour l'instant.</p>`}</div>`, 200, 'admin');
+  });
+
+  a.post('/pro', async (c) => {
+    const f = await c.req.parseBody();
+    const email = String(f.email ?? '').trim().toLowerCase();
+    const months = Math.trunc(Number(f.months));
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || ![-1, 0, 1, 3, 12].includes(months)) return flash(c, '/admin', 'Saisie invalide.', false);
+    const DB = c.env.DB;
+    let u = await DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first<{ id: string }>();
+    if (!u && months !== -1) {
+      await DB.prepare('INSERT OR IGNORE INTO users (id, email, created_at) VALUES (?,?,?)').bind(uuid(), email, now()).run();
+      u = await DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first<{ id: string }>();
+    }
+    if (!u) return flash(c, '/admin', 'Utilisateur introuvable.', false);
+    if (months === -1) {
+      await DB.prepare(`UPDATE users SET plan=NULL, plan_until=NULL, plan_source=NULL WHERE id=?`).bind(u.id).run();
+      return flash(c, '/admin', `Offre Pro retirée à ${email}.`);
+    }
+    const until = months === 0 ? null : now() + months * 30 * 86400_000;
+    await DB.prepare(`UPDATE users SET plan='pro', plan_until=?, plan_source='admin' WHERE id=?`).bind(until, u.id).run();
+    c.executionCtx.waitUntil(sendMail(c.env, email, 'Votre accès Scanalis Pro est activé',
+      `<p>Bonjour,</p><p>L'offre <b>Scanalis Pro</b> vient d'être activée sur votre compte${until ? ` jusqu'au ${new Date(until).toLocaleDateString('fr-FR')}` : ''} : parc multi-sites, comparaison avec vos concurrents, rapports à votre marque, surveillance incluse et explications IA.</p><p><a href="${c.env.APP_URL}/connexion">Se connecter</a></p><p>— AMN CONSEIL</p>`).catch(console.error));
+    return flash(c, '/admin', `Pro activé pour ${email}${until ? ` jusqu'au ${new Date(until).toLocaleDateString('fr-FR')}` : ' sans limite'}.`);
   });
 
   a.post('/credits', async (c) => {

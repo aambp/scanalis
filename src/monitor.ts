@@ -8,14 +8,14 @@ const DAY = 86400_000;
 
 export async function runMonitors(env: Env) {
   const due = await env.DB.prepare(
-    `SELECT m.*, u.email, s.grade AS last_grade FROM monitors m JOIN users u ON u.id=m.user_id LEFT JOIN scans s ON s.id=m.last_scan_id
+    `SELECT m.*, u.email, u.plan, u.plan_until, s.grade AS last_grade FROM monitors m JOIN users u ON u.id=m.user_id LEFT JOIN scans s ON s.id=m.last_scan_id
      WHERE m.active=1 AND m.next_run_at <= ? ORDER BY m.next_run_at LIMIT 20`,
   ).bind(now()).all<any>();
 
   for (const m of due.results) {
     const next = now() + (m.frequency === 'daily' ? DAY : 7 * DAY);
     const scanId = uuid();
-    if (!(await debitAndCreateScan(env, { scanId, userId: m.user_id, hostname: m.hostname, kind: 'passive', cost: isAdmin(env, m.email) ? 0 : COSTS.monitor, monitorId: m.id }))) {
+    if (!(await debitAndCreateScan(env, { scanId, userId: m.user_id, hostname: m.hostname, kind: 'passive', cost: isAdmin(env, m.email) || (m.plan === 'pro' && (!m.plan_until || m.plan_until > now())) ? 0 : COSTS.monitor, monitorId: m.id }))) {
       await env.DB.prepare('UPDATE monitors SET active=0 WHERE id=?').bind(m.id).run();
       await sendMail(env, m.email, `Surveillance de ${m.hostname} suspendue`,
         `<p>Votre solde (${await balance(env, m.user_id)} crédit) ne permet plus de surveiller <b>${m.hostname}</b>. <a href="${env.APP_URL}/compte">Recharger et réactiver</a>.</p>`).catch(console.error);

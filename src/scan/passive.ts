@@ -108,10 +108,12 @@ export async function passiveScan(hostname: string, log: Log = noop): Promise<Sc
         detail: `Test non concluant : erreur Cloudflare ${r.status} sur le port 80. Vérifier « Always Use HTTPS » (SSL/TLS → Edge Certificates).`,
       });
     } else {
+      // HSTS long déjà en place : seuls les tout premiers visiteurs restent exposés
+      const hstsAge = Number(/max-age=(\d+)/i.exec(headers?.get('strict-transport-security') ?? '')?.[1] ?? 0);
       checks.push({
         id: 'redirect', category: 'https', title: 'Redirection HTTP → HTTPS', weight: 10,
-        status: ok ? 'pass' : 'fail',
-        detail: ok ? `HTTP redirige vers ${loc.slice(0, 80)}` : `HTTP ne redirige pas vers HTTPS (statut ${r.status}).`,
+        status: ok ? 'pass' : hstsAge >= 15552000 ? 'warn' : 'fail',
+        detail: ok ? `HTTP redirige vers ${loc.slice(0, 80)}` : `HTTP ne redirige pas vers HTTPS (statut ${r.status})${hstsAge >= 15552000 ? ' ; HSTS limite le risque à la toute première visite' : ''}.`,
         fix: ok ? undefined : behindCf
           ? '# Cloudflare\nSSL/TLS → Edge Certificates → Always Use HTTPS : On'
           : '# nginx\nserver { listen 80; server_name ' + hostname + '; return 301 https://$host$request_uri; }',
