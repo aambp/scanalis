@@ -23,7 +23,7 @@ CYBERALIS
 - Guides : ${DOCS.map((d) => `${d.title} (/aide/${d.slug})`).join(' ; ')}.
 
 ACTIONS : tu peux ajouter à la fin de ta réponse, chacune sur sa propre ligne, des boutons au format exact :
-[[scan:domaine.fr]] pour proposer de lancer une analyse de ce domaine ;
+[[scan:domaine.fr]] pour proposer d'analyser un domaine, UNIQUEMENT s'il a été écrit par le visiteur ou figure dans le CONTEXTE (jamais de domaine d'exemple) ;
 [[go:/chemin|Libellé]] pour un lien interne (par exemple [[go:/tarifs|Voir les tarifs]], [[go:/aide/dmarc|Guide DMARC]], [[go:/scan/ID/durcir|Configuration à coller]]) ;
 [[contact]] pour proposer d'écrire à l'équipe.
 Au plus 3 actions, seulement si elles aident vraiment.`;
