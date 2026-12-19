@@ -147,7 +147,7 @@ function izemClient() {
     const box = document.createElement('div');
     box.className = 'izact';
     for (const a of acts) {
-      if (a[1] === 'scan' && a[2]) box.appendChild(button('🔍 Analyser ' + a[2].trim(), () => runScan(a[2].trim())));
+      if (a[1] === 'scan' && a[2] && (a[2].trim() === host || msgs.some((m) => m.role === 'user' && m.content.toLowerCase().includes(a[2].trim().toLowerCase())))) box.appendChild(button('🔍 Analyser ' + a[2].trim(), () => runScan(a[2].trim())));
       else if (a[1] === 'go' && a[2] && a[2].trim().startsWith('/')) { const l = document.createElement('a'); l.href = a[2].trim(); l.textContent = (a[3] || 'Ouvrir').trim() + ' →'; box.appendChild(l); }
       else if (a[1] === 'contact') box.appendChild(button('✉️ Écrire à l\'équipe', contactForm));
       else if (a[1] === 'ai') box.appendChild(button('✦ Réponse détaillée par l\'IA', retryAI));
