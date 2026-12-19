@@ -38,6 +38,7 @@ ${meta.owner ? html`<div class="noprint qa">
 ${meta.shareUrl ? html`<button class="btn sec" onclick="navigator.clipboard.writeText('${meta.shareUrl}');toast('Lien de partage copié')">${ICON.share} Copier le lien</button>` : html`<form method="post" action="/scan/${meta.scanId}/partage"><button class="btn sec" style="width:100%">${ICON.share} Lien de partage</button></form>`}
 </div>` : ''}</div>
 <div class="cats">${ORDER.filter((cat) => byCat(cat).length).map((cat) => { const p = catPct(cat); return html`<a class="cat ${p >= 80 ? 'good' : p >= 50 ? 'mid' : 'low'}" href="#c-${cat}"><div class="ct"><span>${CATEGORY_LABEL[cat]}</span><b>${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div></a>`; })}</div></div>
+${meta.owner ? html`<div id="izem-ctx" hidden data-grade="${r.grade}" data-host="${r.hostname}"></div>` : ''}
 ${meta.owner && !r.ipOnly ? tools(r, meta.scanId) : ''}
 ${meta.diff && (meta.diff.worse.length || meta.diff.better.length) ? diffCard(meta.diff, meta.prevDate) : ''}
 ${r.infra ? infraTable(r.infra) : ''}
