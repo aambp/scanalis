@@ -36,7 +36,7 @@ Tables : `users` (plan Pro, marque), `sessions`, `magic_links`, `credit_ledger` 
 
 ## Izem
 
-Actions renvoyées par l'IA en fin de réponse : `[[scan:domaine]]`, `[[go:/chemin|Libellé]]`, `[[contact]]` (rendues en boutons). Deux modes : simple (Llama 8B, gratuit, sans lecture du rapport) et expert (Llama 70B, lit le rapport ; `needsExpert()` décide ; consentement explicite `[[expert]]` puis 1 crédit débité toutes les `IZEM_EXPERT_PACK` questions, compteur `@izem-expert`, remboursé si l'IA échoue ; gratuit Pro/admin). Quotas journaliers dans `anon_scans` (`@izem`) : 15 sans compte, 60 connecté, 300 Pro/admin. Le contexte d'un rapport n'est envoyé que s'il appartient à l'utilisateur.
+Actions renvoyées par l'IA en fin de réponse : `[[scan:domaine]]`, `[[go:/chemin|Libellé]]`, `[[contact]]` (rendues en boutons). Règle de facturation : **sans IA = gratuit, IA Cloudflare = payant**. `addons/izem-faq.ts` (`freeAnswer`) répond d'abord sans IA : FAQ du service, guides `content/help.ts` (avec la configuration par serveur), lecture directe du rapport. Sinon l'IA (Llama 70B) répond après consentement (`[[consent]]`) : 1 crédit débité toutes les `IZEM_AI_PACK` questions (compteur `@izem-ai`), remboursé si l'IA échoue, illimité Pro/admin, réservé aux comptes. `[[ai]]` sous une réponse gratuite permet de demander une réponse IA. Quota IA journalier (`@izem`) : 60 connecté, 300 Pro/admin. Le contexte d'un rapport n'est envoyé que s'il appartient à l'utilisateur.
 
 ## Pièges connus
 

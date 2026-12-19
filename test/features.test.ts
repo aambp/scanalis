@@ -139,16 +139,22 @@ describe('sous-domaines abandonnés', () => {
   });
 });
 
-import { needsExpert } from '../src/addons/izem';
-describe('Izem : questions simples ou expertes', () => {
-  it('garde gratuites les questions générales', () => {
-    for (const q of ['C\'est quoi une CSP ?', 'Combien coûte une analyse ?', 'Les crédits expirent-ils ?', 'Bonjour', 'Que contient l\'offre Pro ?']) expect(needsExpert(q, {})).toBe(false);
+import { freeAnswer } from '../src/addons/izem-faq';
+describe('Izem : réponses gratuites sans IA', () => {
+  const env: any = { FREE_CREDITS: '3' };
+  it('répond depuis la FAQ et les guides', () => {
+    expect(freeAnswer(env, 'Combien coûte une analyse ?')).toContain('crédits offerts');
+    expect(freeAnswer(env, 'Les crédits expirent-ils ?')).toContain('n\'expirent jamais');
+    expect(freeAnswer(env, 'C\'est quoi une CSP ?')).toContain('[[go:/aide/content-security-policy');
+    expect(freeAnswer(env, 'Comment activer HSTS sur nginx ?')).toContain('add_header Strict-Transport-Security');
   });
-  it('détecte les questions poussées', () => {
-    expect(needsExpert('Comment configurer HSTS sur nginx ?', {})).toBe(true);
-    expect(needsExpert('Donne-moi les étapes pour corriger DMARC', {})).toBe(true);
-    expect(needsExpert('Par quoi commencer ?', { scanId: 'abc' })).toBe(true);
-    expect(needsExpert('Explique mes points critiques', { scanId: 'abc' })).toBe(true);
-    expect(needsExpert('Par quoi commencer ?', {})).toBe(false);
+  it('répond depuis le rapport affiché', () => {
+    const r: any = { hostname: 'x.fr', grade: 'D', score: 60, checks: [{ id: 'csp', title: 'CSP', status: 'fail', weight: 10, detail: 'Aucune CSP.' }, { id: 'hsts', title: 'HSTS', status: 'pass', weight: 8, detail: '' }] };
+    const a = freeAnswer(env, 'Par quoi commencer ?', { r, scanId: 'abc' })!;
+    expect(a).toContain('1. **CSP**');
+    expect(a).toContain('[[go:/scan/abc/durcir');
+  });
+  it('laisse à l\'IA les questions hors base', () => {
+    expect(freeAnswer(env, 'Mon hébergeur refuse de modifier la configuration, quelles alternatives pour un site Wix ?')).toBeNull();
   });
 });

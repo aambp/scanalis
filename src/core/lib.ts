@@ -53,7 +53,5 @@ export const isAdmin =(env: Env, email?: string | null) =>
 
 /** Modèle Workers AI utilisé pour les explications et conseils (réponses plafonnées à 700 jetons, mises en cache). */
 export const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-/** Modèle léger et ~10x moins cher pour les questions simples d'Izem. */
-export const AI_MODEL_LIGHT = '@cf/meta/llama-3.1-8b-instruct-fast';
-/** Izem mode expert : 1 crédit couvre ce nombre de questions (gratuit Pro/admin). */
-export const IZEM_EXPERT_PACK = 5;
+/** Izem : 1 crédit couvre ce nombre de réponses par IA (gratuit Pro/admin). Les réponses sans IA sont gratuites. */
+export const IZEM_AI_PACK = 5;

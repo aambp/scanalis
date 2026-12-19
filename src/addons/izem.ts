@@ -1,5 +1,5 @@
 // Izem, l'assistant IA de Cyberalis : connaissances du service, contexte de la page, réponse en flux.
-import { AI_MODEL, AI_MODEL_LIGHT, COSTS, type Env, IZEM_EXPERT_PACK, PACKS, type User } from '../core/lib';
+import { AI_MODEL, COSTS, type Env, IZEM_AI_PACK, PACKS, type User } from '../core/lib';
 import { PRO_PLAN } from '../core/stripe';
 import { DOCS } from '../content/help';
 import type { ScanResult } from '../scan/types';
@@ -19,7 +19,7 @@ CYBERALIS
 - Modules : cartographie IP (ports, CVE, sous-domaines abandonnés, voisins d'hébergement) 2 crédits ; domaines sosies 2 crédits ; audit accessibilité RGAA ; configuration prête à coller (gratuit : en-têtes et CSP pour Nginx, Apache, Caddy, Cloudflare, Express) ; checklist NIS2 (Pro) ; analyse d'une adresse IP 2 crédits ; analyse approfondie ${COSTS.active} crédits (domaine vérifié).
 - Surveillance : ${COSTS.monitor} crédit par contrôle (inclus en Pro), alertes e-mail et Slack/Teams/Discord (note en baisse, nouveau port, certificat émis, expiration).
 - Tarifs : ${env.FREE_CREDITS ?? '3'} crédits offerts à l'inscription, essai sans compte. Packs : ${PACKS.map((p) => `${p.label} ${eur(p.priceCents)}`).join(', ')}. Crédits sans expiration, remboursés si l'analyse échoue. Offre Pro ${eur(PRO_PLAN.priceCents)}/mois : ${PRO_PLAN.credits} crédits par mois, surveillance, cartographie et sosies inclus, parc multi-sites, comparaison concurrents, marque blanche, NIS2.
-- Izem : questions simples gratuites ; mode expert (lecture du rapport, correctifs détaillés, configuration) 1 crédit pour ${IZEM_EXPERT_PACK} questions, inclus en Pro.
+- Izem : réponses de la base de connaissances gratuites ; réponses rédigées par l'IA 1 crédit pour ${IZEM_AI_PACK} questions, illimitées en Pro.
 - Autres : API /api, badge de note, parrainage, rapport PDF et lien de partage.
 - Guides : ${DOCS.map((d) => `${d.title} (/aide/${d.slug})`).join(' ; ')}.
 
@@ -31,10 +31,9 @@ Au plus 3 actions, seulement si elles aident vraiment.`;
 }
 
 /** Contexte de la page, limité à ce que l'utilisateur a le droit de voir. */
-export async function pageContext(env: Env, u: User | null, ctx: IzemCtx, expert = true): Promise<string> {
+export async function pageContext(env: Env, u: User | null, ctx: IzemCtx): Promise<string> {
   const out = [`Page consultée : ${String(ctx.path ?? '/').slice(0, 80)}`, u ? 'Visiteur connecté.' : 'Visiteur non connecté (il peut faire un essai gratuit sans compte).'];
-  if (ctx.scanId && u && !expert) out.push('Un rapport est affiché, mais son détail n\'est lu qu\'en mode expert.');
-  if (ctx.scanId && u && expert) {
+  if (ctx.scanId && u) {
     const s = await env.DB.prepare(`SELECT hostname, result_json FROM scans WHERE id=? AND user_id=? AND status='done'`).bind(ctx.scanId, u.id).first<{ hostname: string; result_json: string }>();
     if (s) {
       const r = JSON.parse(s.result_json) as ScanResult;
@@ -49,12 +48,11 @@ export async function pageContext(env: Env, u: User | null, ctx: IzemCtx, expert
 }
 
 /** Réponse en flux texte brut à partir du flux SSE de Workers AI. */
-export async function izemStream(env: Env, msgs: Msg[], context: string, expert: boolean): Promise<ReadableStream<Uint8Array>> {
+export async function izemStream(env: Env, msgs: Msg[], context: string): Promise<ReadableStream<Uint8Array>> {
   const history = msgs.slice(-8).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 1500) }));
-  const mode = expert ? 'MODE EXPERT : réponse détaillée et concrète, étapes et configuration adaptées au site.' : 'MODE SIMPLE : réponse brève (80 mots maximum), sans configuration détaillée. Pour une analyse du rapport ou des correctifs pas à pas, propose le mode expert avec l\'action [[expert]].';
-  const sse = (await (env.AI as any).run((expert ? AI_MODEL : AI_MODEL_LIGHT) as any, {
-    messages: [{ role: 'system', content: knowledge(env) + '\n' + mode }, { role: 'system', content: `CONTEXTE\n${context}` }, ...history],
-    stream: true, max_tokens: expert ? 700 : 350, temperature: 0.4,
+  const sse = (await (env.AI as any).run(AI_MODEL as any, {
+    messages: [{ role: 'system', content: knowledge(env) }, { role: 'system', content: `CONTEXTE\n${context}` }, ...history],
+    stream: true, max_tokens: 700, temperature: 0.4,
   } as any)) as unknown as ReadableStream<Uint8Array>;
   const dec = new TextDecoder(), enc = new TextEncoder();
   let buf = '';
@@ -73,13 +71,3 @@ export async function izemStream(env: Env, msgs: Msg[], context: string, expert:
   }));
 }
 
-/** Question « poussée » : lecture du rapport, correctifs, configuration, procédure détaillée (exportée pour les tests). */
-export function needsExpert(q: string, ctx: IzemCtx): boolean {
-  const t = q.toLowerCase();
-  if (/tarif|prix|co[uû]te?|cr[ée]dit|abonnement|offre|compte|inscri|rembours|factur|contact|qui (es|êtes)|bonjour|merci/.test(t) && t.length < 160) return false;
-  const action = /comment (faire|corriger|configurer|activer|mettre|installer|ajouter|r[ée]gler)|corrige|configur|mettre en place|[ée]tapes?|pas à pas|g[ée]n[èe]re|[ée]cri[st]|script|commande|exemple de (config|code)|par quoi commencer|priorit|am[ée]liorer (ma|la) note|explique(z|-moi)? (mes|les|ce|cette|le)|analyse(z)? (mon|le|ce) rapport/;
-  const tech = /nginx|apache|htaccess|caddy|\biis\b|wordpress|\bphp\b|\bcsp\b|hsts|dmarc|\bspf\b|dkim|dnssec|\bcaa\b|certificat|\btls\b|en-t[êe]te|header|cve|faille|vuln[ée]rab|\bports?\b|pare-feu|firewall|cookie|cors|sous-domaine|sosie/;
-  if (ctx.scanId && (action.test(t) || /critique|mes points|mon (site|rapport)|ma note/.test(t))) return true;
-  if (action.test(t) && tech.test(t)) return true;
-  return t.length > 260;
-}
