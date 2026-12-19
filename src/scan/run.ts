@@ -1,7 +1,7 @@
-import { debitAndCreateScan, refundScan } from './credits';
-import { COSTS, type Env, type User, isAdmin, now, uuid } from './lib';
-import { passiveScan, ScanError, type Log } from './scan/passive';
-import type { ScanResult } from './scan/types';
+import { debitAndCreateScan, refundScan } from '../core/credits';
+import { COSTS, type Env, type User, isAdmin, now, uuid } from '../core/lib';
+import { passiveScan, ScanError, type Log } from './passive';
+import type { ScanResult } from './types';
 
 export type RunResult =
   | { ok: true; scanId: string; result: ScanResult; cost: number }
@@ -16,7 +16,7 @@ export async function runUserScan(env: Env, u: User, host: string, log?: Log, op
   if (!(await debitAndCreateScan(env, { scanId, userId: u.id, hostname: host, kind: 'passive', cost })))
     return { ok: false, code: 'credits', message: 'Crédits insuffisants.', cost };
   try {
-    const result = await passiveScan(host, log);
+    const result = await passiveScan(host, log, { gsbKey: env.GSB_KEY });
     await env.DB.prepare(`UPDATE scans SET status='done', score=?, grade=?, result_json=?, finished_at=? WHERE id=?`)
       .bind(result.score, result.grade, JSON.stringify(result), now(), scanId).run();
     return { ok: true, scanId, result, cost };
@@ -43,7 +43,7 @@ export async function runActiveScan(env: Env, u: User, host: string): Promise<{ 
   if (!(await debitAndCreateScan(env, { scanId, userId: u.id, hostname: host, kind: 'active', cost })))
     return { ok: false, code: 'credits', message: `Crédits insuffisants (${COSTS.active} nécessaires).` };
   try {
-    const base = await passiveScan(host);
+    const base = await passiveScan(host, undefined, { gsbKey: env.GSB_KEY });
     await env.DB.prepare('UPDATE scans SET result_json=? WHERE id=?').bind(JSON.stringify(base), scanId).run();
     await startEngine(env, scanId, host);
     return { ok: true, scanId };

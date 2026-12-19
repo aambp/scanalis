@@ -3,7 +3,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { grantWelcome } from './credits';
 import { type Env, type User, now, randomToken, sha256, uuid } from './lib';
 import { sendBranded } from './mail';
-import { applyReferral, readRef } from './growth';
+import { applyReferral, readRef } from '../routes/growth';
 
 const SESSION_COOKIE = 'sc_session';
 const SESSION_DAYS = 30;

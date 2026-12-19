@@ -1,10 +1,9 @@
 import { Hono } from 'hono';
 import { html } from 'hono/html';
-import { type Env, type User, PACKS, isAdmin, now, uuid } from './lib';
-import { sendBranded } from './mail';
+import { type Env, type User, PACKS, isAdmin, now, uuid } from '../core/lib';
+import { sendBranded } from '../core/mail';
+import type { Page, Flash } from './_shared';
 
-type Page = (c: any, title: string, body: any, status?: number, active?: string) => Promise<Response>;
-type Flash = (c: any, path: string, m: string, ok?: boolean) => Response;
 
 const fmt = (t: number | null) => (t ? new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }) : '—');
 const priceFor = (credits: number) => PACKS.find((p) => p.credits === credits)?.priceCents ?? 0;

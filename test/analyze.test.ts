@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeCookies, analyzeDmarc, analyzeHeaders, analyzeMixedContent, analyzeSpf } from '../src/scan/analyze';
 import { grade } from '../src/scan/grade';
-import { isPrivateIp, normalizeHost } from '../src/guard';
-import { verifyStripeSignature } from '../src/stripe';
+import { isPrivateIp, normalizeHost } from '../src/core/guard';
+import { verifyStripeSignature } from '../src/core/stripe';
 
 const byId = (cs: any[], id: string) => cs.find((c) => c.id === id);
 

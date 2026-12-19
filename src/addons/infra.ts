@@ -1,10 +1,11 @@
 // Cartographie IP & hôtes : DNS (A/AAAA, NS, MX), sous-domaines (journaux CT), registres RIR (RDAP), ports et CVE connus (Shodan InternetDB)
-import { doh } from './dns';
-import { isPrivateIp } from './guard';
-import { type Env, type User, isAdmin, now } from './lib';
-import { isProUser } from './pro';
-import type { Check, ScanResult } from './scan/types';
-import type { Log } from './scan/passive';
+import { doh } from '../core/dns';
+import { isPrivateIp } from '../core/guard';
+import { type Env, type User, now } from '../core/lib';
+import { runAddon } from './run';
+import type { Check } from '../scan/types';
+import type { Log } from '../scan/passive';
+import { findTakeovers, type Takeover } from '../scan/takeover';
 const noop: Log = () => {};
 
 export const INFRA_COST = 2;
@@ -17,7 +18,7 @@ export type IpInfo = {
   ip: string; hosts: HostRef[]; owner: 'client' | 'fournisseur'; ptr?: string;
   country?: string; org?: string; network?: string; ports: number[]; vulns: Vuln[]; tags: string[]; shared?: string[];
 };
-export type Infra = { ips: IpInfo[]; subdomains: string[]; generatedAt: number };
+export type Infra = { ips: IpInfo[]; subdomains: string[]; generatedAt: number; takeovers?: Takeover[] };
 
 const zoneOf = (h: string) => h.split('.').slice(-2).join('.');
 const RISKY: Record<number, string> = { 21: 'FTP', 23: 'Telnet', 445: 'SMB', 1433: 'SQL Server', 1521: 'Oracle', 2375: 'Docker API', 3306: 'MySQL', 3389: 'RDP', 5432: 'PostgreSQL', 5900: 'VNC', 6379: 'Redis', 9200: 'Elasticsearch', 11211: 'Memcached', 27017: 'MongoDB' };
@@ -95,6 +96,7 @@ export async function mapInfra(hostname: string, log: Log = noop): Promise<Infra
   for (const a of mx?.answers ?? []) if (a.type === 15) refs.push({ name: a.data.split(' ').pop()!.replace(/\.$/, ''), type: 'MX' });
   for (const s of subs) if (s !== 'www.' + zone && s !== hostname) refs.push({ name: s, type: 'SUB' });
 
+  const takeoversP = findTakeovers(subs, log);
   const uniqRefs = [...new Map(refs.map((r) => [r.type + r.name, r])).values()].slice(0, 60);
   const byIp = new Map<string, IpInfo>();
   await Promise.all(uniqRefs.map(async (r) => {
@@ -123,7 +125,7 @@ export async function mapInfra(hostname: string, log: Log = noop): Promise<Infra
   for (const [id, sc] of scores) if (sc != null) log('CVSS', `${id} → ${sc} (${sev(sc)})`, sc >= 7 ? 'bad' : sc >= 4 ? 'warn' : 'dim');
   log('SCORE', `${ips.length} IP · ${ips.filter((e) => e.owner === 'client').length} à vous · ${allCves.length} CVE`, 'ok');
   ips.sort((a, b) => (a.owner === b.owner ? 0 : a.owner === 'client' ? -1 : 1));
-  return { ips, subdomains: subs, generatedAt: now() };
+  return { ips, subdomains: subs, generatedAt: now(), takeovers: await takeoversP };
 }
 
 export function infraChecks(inf: Infra): Check[] {
@@ -147,6 +149,14 @@ export function infraChecks(inf: Infra): Check[] {
       detail: sens.length ? `Visibles publiquement : ${sens.slice(0, 8).join(', ')}. Les environnements de test ou d'administration attirent les attaquants.` : 'Aucun sous-domaine de test ou d\'administration visible dans les journaux de certificats.',
       fix: sens.length ? 'Protéger ces environnements (authentification, filtrage IP, Cloudflare Access) ou les retirer d\'Internet.' : undefined },
   ];
+  if (inf.takeovers) {
+    const cl = inf.takeovers.filter((t) => t.kind === 'claimable'), dg = inf.takeovers.filter((t) => t.kind === 'dangling');
+    out.push({ id: 'infra-takeover', category: 'infra', title: 'Sous-domaines abandonnés', weight: 15,
+      status: cl.length ? 'fail' : dg.length ? 'warn' : 'pass',
+      detail: cl.length || dg.length ? [...cl, ...dg].slice(0, 6).map((t) => `${t.sub} → ${t.cname}${t.service ? ` (${t.service})` : ''}${t.kind === 'claimable' ? ' : service supprimé, un tiers peut le réclamer et publier du contenu sous votre nom' : ' : cible inexistante'}`).join(' · ')
+        : `Aucun des ${Math.min(40, inf.subdomains.length)} sous-domaines testés ne pointe vers un service supprimé.`,
+      fix: cl.length || dg.length ? `Supprimer l'enregistrement DNS orphelin :\n${[...cl, ...dg].slice(0, 6).map((t) => `${t.sub}. CNAME ${t.cname}.  → à supprimer`).join('\n')}` : undefined });
+  }
   const sharedOwn = own.filter((e) => (e.shared ?? []).length);
   if (own.length) out.push({ id: 'infra-shared', category: 'infra', title: 'IP partagée (hébergement mutualisé)', weight: 3,
     status: sharedOwn.length ? 'warn' : 'pass',
@@ -184,28 +194,11 @@ export const normalizeIp = (s: string) => {
 };
 
 /** Ajoute la cartographie au rapport (2 crédits, gratuit Pro/admin). */
-export async function runInfra(env: Env, u: User, scanId: string, log: Log = noop): Promise<{ ok: boolean; message: string }> {
-  const s = await env.DB.prepare(`SELECT hostname, result_json FROM scans WHERE id=? AND user_id=? AND status='done'`).bind(scanId, u.id).first<any>();
-  if (!s) return { ok: false, message: 'Rapport introuvable.' };
-  const r = JSON.parse(s.result_json) as ScanResult & { infra?: Infra };
-  const free = isAdmin(env, u.email) || (await isProUser(env, u));
-  if (!free) {
-    const d = await env.DB.prepare(`INSERT INTO credit_ledger (user_id, delta, reason, scan_id, note, created_at)
-      SELECT ?1, -?2, 'scan', ?3, 'Cartographie IP', ?4 WHERE (SELECT COALESCE(SUM(delta),0) FROM credit_ledger WHERE user_id=?1) >= ?2`).bind(u.id, INFRA_COST, scanId, now()).run();
-    if (!d.meta.changes) return { ok: false, message: `Crédits insuffisants (${INFRA_COST} nécessaires).` };
-  }
-  try {
-    const inf = await mapInfra(s.hostname, log);
+export function runInfra(env: Env, u: User, scanId: string, log: Log = noop) {
+  return runAddon(env, u, scanId, { cost: INFRA_COST, label: 'Cartographie IP', work: async (r, host) => {
+    const inf = await mapInfra(host, log);
     r.infra = inf;
     r.checks = r.checks.filter((c) => c.category !== 'infra').concat(infraChecks(inf));
-    const { grade } = await import('./scan/grade');
-    const g = grade(r.checks);
-    r.score = g.score; r.grade = g.grade;
-    await env.DB.prepare('UPDATE scans SET result_json=?, score=?, grade=? WHERE id=?').bind(JSON.stringify(r), g.score, g.grade, scanId).run();
-    return { ok: true, message: `Cartographie terminée : ${inf.ips.length} IP, ${inf.subdomains.length} sous-domaine(s).` };
-  } catch (e) {
-    console.error('infra', e);
-    if (!free) await env.DB.prepare(`INSERT INTO credit_ledger (user_id, delta, reason, note, granted_by, created_at) VALUES (?, ?, 'admin', 'Remboursement cartographie IP', 'system', ?)`).bind(u.id, INFRA_COST, now()).run();
-    return { ok: false, message: 'Cartographie impossible pour le moment. Crédits remboursés.' };
-  }
+    return `Cartographie terminée : ${inf.ips.length} IP, ${inf.subdomains.length} sous-domaine(s).`;
+  } });
 }

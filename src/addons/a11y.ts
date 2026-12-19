@@ -1,8 +1,8 @@
 import puppeteer from '@cloudflare/puppeteer';
-import { type Env, type User, isAdmin, now } from './lib';
-import type { Check, ScanResult } from './scan/types';
-import { isProUser } from './pro';
-import type { Log } from './scan/passive';
+import { type Env, type User, isAdmin, now } from '../core/lib';
+import type { Check, ScanResult } from '../scan/types';
+import { isProUser } from '../routes/pro';
+import type { Log } from '../scan/passive';
 
 export const A11Y_COST = 2;
 const AXE = 'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js';

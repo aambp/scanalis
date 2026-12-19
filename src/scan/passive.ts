@@ -1,9 +1,11 @@
-import { doh, txtValues } from '../dns';
-import { isPrivateIp } from '../guard';
+import { doh, txtValues } from '../core/dns';
+import { isPrivateIp } from '../core/guard';
 import { analyzeCookies, analyzeDmarc, analyzeHeaders, analyzeMixedContent, analyzeSecurityTxt, analyzeSpf, certCheck } from './analyze';
 import { grade } from './grade';
 import { cmsChecks, detectTech, type Tech } from './cms';
 import { privacyChecks } from './privacy';
+import { detectJsLibs, jsLibsCheck } from './jslibs';
+import { reputation, reputationCheck } from './reputation';
 import type { Check, ScanResult } from './types';
 
 const UA = 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)';
@@ -41,6 +43,14 @@ async function fetchFollow(url: string, maxHops = 5, log: Log = noop) {
   throw new ScanError('Trop de redirections.');
 }
 
+/** Page d'accueil (après redirections) pour les outils qui ont besoin du HTML : générateur de configuration. */
+export async function fetchHome(host: string) {
+  await assertPublic(host);
+  const { res, url } = await fetchFollow(`https://${host}/`);
+  const html = (res.headers.get('content-type') ?? '').includes('html') ? (await res.text()).slice(0, 500_000) : '';
+  return { url, headers: res.headers, html };
+}
+
 const parentZone = (h: string) => h.split('.').slice(-2).join('.');
 
 async function certDays(host: string): Promise<{ days: number | null; source: string }> {
@@ -59,7 +69,7 @@ async function certDays(host: string): Promise<{ days: number | null; source: st
   }
 }
 
-export async function passiveScan(hostname: string, log: Log = noop): Promise<ScanResult> {
+export async function passiveScan(hostname: string, log: Log = noop, opts: { gsbKey?: string } = {}): Promise<ScanResult> {
   const t0 = Date.now();
   log('INIT', `cible ${hostname} · analyse passive · user-agent ${UA}`, 'dim');
   await assertPublic(hostname, log);
@@ -132,6 +142,9 @@ export async function passiveScan(hostname: string, log: Log = noop): Promise<Sc
     tech = detectTech(html, headers);
     checks.push(...(await cmsChecks(tech, html)));
     if (html) checks.push(...privacyChecks(html, cookies));
+    const libs = html ? detectJsLibs(html) : [];
+    if (libs.length) log('JS', libs.map((l) => `${l.name} ${l.version}`).join(' · '), libs.some((l) => l.issues.length) ? 'bad' : 'ok');
+    const jc = jsLibsCheck(libs); if (jc) checks.push(jc);
   }
 
   // En parallèle : certificat, DNS, security.txt
@@ -141,6 +154,8 @@ export async function passiveScan(hostname: string, log: Log = noop): Promise<Sc
   const breachesP = fetch(`https://haveibeenpwned.com/api/v3/breaches?domain=${encodeURIComponent(zone)}`, { headers: { 'user-agent': UA }, signal: T(8000) })
     .then(async (r) => (r.ok ? ((await r.json()) as { Title: string; BreachDate: string; PwnCount: number; DataClasses: string[] }[]) : null)).catch(() => null);
   log('LEAK', `base Have I Been Pwned : fuites connues pour ${zone}`, 'dim');
+  const repP = reputation(hostname, opts.gsbKey).catch(() => null);
+  log('REPUT', 'listes de blocage : Cloudflare 1.1.1.2, Quad9' + (opts.gsbKey ? ', Google Safe Browsing' : ''), 'dim');
   const [cert, spfTxt, dmarcTxt, dnssec, caa, sec] = await Promise.all([
     certDays(hostname),
     doh(hostname, 'TXT').then(async (r) => {
@@ -184,6 +199,9 @@ export async function passiveScan(hostname: string, log: Log = noop): Promise<Sc
       fix: breaches.length ? 'Forcer la réinitialisation des mots de passe concernés, activer la double authentification et vérifier que la faille d\'origine est corrigée. Obligation de notification CNIL sous 72 h si la fuite est récente et non déclarée.' : undefined,
     });
   }
+
+  const rep = await repP;
+  const rc = rep && reputationCheck(rep); if (rc) checks.push(rc);
 
   const TAG: Record<string, string> = { https: 'TLS', headers: 'HEAD', cookies: 'COOKIE', dns: 'DNS', exposure: 'EXPOSE', cms: 'CMS', privacy: 'RGPD' };
   if (tech.length) log('FINGERPRINT', tech.map((t) => t.name + (t.version ? ' ' + t.version : '')).join(' · '), 'warn');

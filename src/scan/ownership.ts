@@ -1,4 +1,4 @@
-import { doh, txtValues } from './dns';
+import { doh, txtValues } from '../core/dns';
 
 /** Preuve de propriété : TXT _cyberalis.<domaine> ou fichier /.well-known/cyberalis-verify.txt (anciens noms « scanalis » toujours acceptés). */
 export async function checkOwnership(host: string, token: string): Promise<boolean> {

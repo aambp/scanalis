@@ -1,18 +1,16 @@
 import { Hono } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { html, raw } from 'hono/html';
-import { balance } from './credits';
-import { normalizeHost, isPrivateIp } from './guard';
-import { type Env, type User, isAdmin, now, randomToken, sha256, uuid } from './lib';
-import { runUserScan } from './runscan';
-import { passiveScan, ScanError } from './scan/passive';
-import type { ScanResult } from './scan/types';
-import { doh } from './dns';
-import { ndjson } from './stream';
+import { balance } from '../core/credits';
+import { normalizeHost, isPrivateIp } from '../core/guard';
+import { type Env, type User, isAdmin, now, randomToken, sha256, uuid } from '../core/lib';
+import { runUserScan } from '../scan/run';
+import { passiveScan, ScanError } from '../scan/passive';
+import type { ScanResult } from '../scan/types';
+import { doh } from '../core/dns';
+import { ndjson } from '../core/stream';
+import type { Page, Flash, AppEnv } from './_shared';
 
-type Page = (c: any, title: string, body: any, status?: number, active?: string) => Promise<Response>;
-type Flash = (c: any, path: string, m: string, ok?: boolean) => Response;
-type AppEnv = { Bindings: Env; Variables: { user: User | null } };
 
 export const REFERRAL_BONUS = 5;
 const REFERRAL_CAP = 20;
@@ -69,9 +67,6 @@ export async function validWebhook(url: string): Promise<boolean> {
   } catch { return false; }
 }
 
-export async function sendWebhook(url: string, text: string) {
-  await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(8000) });
-}
 
 // ---------- Badge ----------
 const GCOL: Record<string, string> = { A: '#1f9d6b', B: '#5f9e2f', C: '#c9a21a', D: '#e07a1f', E: '#d6453d', F: '#8e1f28' };
@@ -129,7 +124,7 @@ export function growthRoutes(page: Page, flash: Flash) {
     await c.env.DB.prepare('INSERT INTO anon_scans (ip_hash, hostname, created_at) VALUES (?,?,?)').bind(ipHash, host, t0).run();
     return ndjson(c.executionCtx, async (log) => {
       try {
-        const r = await passiveScan(host, log);
+        const r = await passiveScan(host, log, { gsbKey: c.env.GSB_KEY });
         const res = await page(c, `Aperçu ${host}`, teaser(host, r, c.env.FREE_CREDITS));
         return { html: await res.text() };
       } catch (e: any) {
@@ -150,7 +145,7 @@ export function growthRoutes(page: Page, flash: Flash) {
     const t0 = now();
     await c.env.DB.prepare('INSERT INTO anon_scans (ip_hash, hostname, created_at) VALUES (?,?,?)').bind(ipHash, host, t0).run();
     let r: ScanResult;
-    try { r = await passiveScan(host); } catch (e: any) {
+    try { r = await passiveScan(host, undefined, { gsbKey: c.env.GSB_KEY }); } catch (e: any) {
       await c.env.DB.prepare('DELETE FROM anon_scans WHERE ip_hash=? AND created_at=?').bind(ipHash, t0).run(); // un échec ne consomme pas d'essai
       return flash(c, '/', e instanceof ScanError ? e.message : 'Analyse impossible pour le moment.', false);
     }

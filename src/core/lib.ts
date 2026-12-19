@@ -14,6 +14,8 @@ export type Env = {
   STRIPE_WEBHOOK_SECRET?: string;
   TURNSTILE_SITEKEY?: string;
   TURNSTILE_SECRET?: string;
+  CONTACT_EMAIL?: string;
+  GSB_KEY?: string; // Google Safe Browsing (facultatif)
 };
 
 export type User = { id: string; email: string };
@@ -43,5 +45,11 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-export const isAdmin = (env: Env, email?: string | null) =>
+/** Adresse de contact affichée (variable CONTACT_EMAIL, sinon premier super admin). */
+export const contactEmail = (env: Env) => env.CONTACT_EMAIL || (env.ADMIN_EMAILS ?? '').split(',')[0].trim();
+
+export const isAdmin =(env: Env, email?: string | null) =>
   !!email && (env.ADMIN_EMAILS ?? '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).includes(email.toLowerCase());
+
+/** Modèle Workers AI utilisé pour les explications et conseils (réponses plafonnées à 700 jetons, mises en cache). */
+export const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';

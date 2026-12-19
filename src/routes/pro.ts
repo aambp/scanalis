@@ -1,17 +1,15 @@
 import { Hono } from 'hono';
 import { html, raw } from 'hono/html';
-import { normalizeHost } from './guard';
-import { type Env, type User, COSTS, isAdmin, now } from './lib';
-import { sendBranded } from './mail';
-import { sitesTable } from './email';
-import { runUserScan } from './runscan';
-import { CATEGORY_LABEL, type Category, type ScanResult } from './scan/types';
-import { gradeBadge } from './ui';
-import { createPortal, createProCheckout, PRO_PLAN } from './stripe';
+import { normalizeHost } from '../core/guard';
+import { AI_MODEL, type Env, type User, isAdmin, now } from '../core/lib';
+import { sendBranded } from '../core/mail';
+import { sitesTable } from '../core/email';
+import { runUserScan } from '../scan/run';
+import { CATEGORY_LABEL, type Category, type ScanResult } from '../scan/types';
+import { gradeBadge } from '../ui';
+import { createPortal, createProCheckout, PRO_PLAN } from '../core/stripe';
+import type { Page, Flash, AppEnv } from './_shared';
 
-type Page = (c: any, title: string, body: any, status?: number, active?: string) => Promise<Response>;
-type Flash = (c: any, path: string, m: string, ok?: boolean) => Response;
-type AppEnv = { Bindings: Env; Variables: { user: User | null } };
 
 export type Account = { pro: boolean; source: string | null; plan_until: number | null; brand_name: string | null; brand_color: string | null; brand_logo: string | null };
 
@@ -23,7 +21,6 @@ export async function account(env: Env, u: User | null): Promise<Account> {
 }
 export const isProUser = async (env: Env, u: User) => (await account(env, u)).pro;
 
-const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const AI_QUOTA = { free: 3, pro: 60 };
 
 const proGate = (title: string) => html`<div class="card" style="text-align:center;padding:40px"><div class="k">Offre Pro</div><h1 style="font-size:30px">${title}</h1>

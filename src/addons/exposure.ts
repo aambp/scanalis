@@ -1,6 +1,7 @@
 // « Mon exposition » : ce que tout site voit de vous (IP, opérateur, localisation) + ports ouverts, listes noires, fuite WebRTC côté client
-import { doh } from './dns';
-import { isPrivateIp } from './guard';
+import { doh } from '../core/dns';
+import { isPrivateIp } from '../core/guard';
+import { AI_MODEL } from '../core/lib';
 
 const UA = 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)';
 const VPN_ORG = /vpn|nord|proton|mullvad|express|surfshark|private internet|cyberghost|windscribe|ipvanish|hide\.me|cloudflare|m247|datacamp|cdn77|choopa|vultr|digitalocean|linode|akamai|leaseweb|hetzner|ovh|amazon|google|microsoft|oracle|scaleway|contabo|zscaler|tor/i;
@@ -49,7 +50,7 @@ Donne en français des conseils concrets et priorisés, pour un non-spécialiste
 2) **À faire maintenant** : étapes numérotées et précises (chemins dans l'interface de la box de cet opérateur, quoi désactiver). Si des ports 80/443 sont ouverts, distinguer le cas « vous hébergez volontairement un site ou un NAS » (le protéger : HTTPS, mots de passe forts, mises à jour, accès restreint, ou tunnel type Cloudflare Tunnel) du cas « vous ne savez pas pourquoi » (fermer la redirection et l'UPnP).
 3) **Pour aller plus loin** : VPN si besoin de confidentialité, mises à jour, 2FA.
 Format : titres courts en **gras**, listes numérotées. 230 mots maximum. N'invente rien.`;
-  const out: any = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+  const out: any = await env.AI.run(AI_MODEL, {
     messages: [{ role: 'system', content: 'Tu es un expert en cybersécurité qui conseille des particuliers et des TPE françaises. Concret, exact, rassurant mais honnête.' }, { role: 'user', content: prompt }],
     max_tokens: 700,
   });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { infraChecks, mapInfra } from '../src/infra';
+import { infraChecks, mapInfra } from '../src/addons/infra';
 
 const dns = (answers: any[]) => new Response(JSON.stringify({ Status: 0, AD: false, Answer: answers }));
 const A = (ip: string) => ({ name: 'x', type: 1, data: ip });

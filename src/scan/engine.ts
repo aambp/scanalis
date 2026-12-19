@@ -1,8 +1,8 @@
 import { Container, getContainer } from '@cloudflare/containers';
-import { type Env, now, randomToken } from './lib';
-import { grade } from './scan/grade';
-import type { Check, ScanResult } from './scan/types';
-import { refundScan } from './credits';
+import { type Env, now, randomToken } from '../core/lib';
+import { grade } from './grade';
+import type { Check, ScanResult } from './types';
+import { refundScan } from '../core/credits';
 
 /** Conteneur moteur : une instance par analyse, arrêtée après 10 min d'inactivité. */
 export class Engine extends Container {

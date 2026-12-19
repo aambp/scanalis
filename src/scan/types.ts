@@ -1,5 +1,5 @@
 export type Status = 'pass' | 'warn' | 'fail' | 'info';
-export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy' | 'tls' | 'ports' | 'files' | 'vulns' | 'a11y' | 'infra';
+export type Category = 'https' | 'headers' | 'cookies' | 'dns' | 'exposure' | 'cms' | 'privacy' | 'tls' | 'ports' | 'files' | 'vulns' | 'a11y' | 'infra' | 'brand';
 
 export type Check = {
   id: string;
@@ -20,8 +20,10 @@ export type ScanResult = {
   durationMs: number;
   tech?: { name: string; version?: string }[];
   deep?: boolean;
-  infra?: import('../infra').Infra;
+  infra?: import('../addons/infra').Infra;
   ipOnly?: boolean;
+  lookalikes?: import('../addons/lookalike').Lookalikes;
+  watch?: { ports: Record<string, number[]> };
 };
 
 export const CATEGORY_LABEL: Record<Category, string> = {
@@ -38,4 +40,5 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   vulns: 'Vulnérabilités connues',
   a11y: 'Accessibilité (WCAG / RGAA)',
   infra: 'Infrastructure IP & hôtes',
+  brand: 'Usurpation de marque',
 };

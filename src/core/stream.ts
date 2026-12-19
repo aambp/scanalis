@@ -1,4 +1,4 @@
-import type { Log } from './scan/passive';
+import type { Log } from '../scan/passive';
 
 /** Réponse NDJSON : lignes {t:'log'} en direct, puis {t:'done'} ou {t:'error'}. */
 export function ndjson(ctx: { waitUntil(p: Promise<unknown>): void }, work: (log: Log) => Promise<Record<string, unknown>>): Response {
