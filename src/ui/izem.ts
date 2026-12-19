@@ -65,7 +65,8 @@ background:linear-gradient(var(--card),var(--card)),var(--bg);border:1px solid v
 .izf textarea{flex:1;resize:none;height:44px;max-height:120px;padding:11px 13px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:14px Inter,system-ui}
 .izf textarea:focus{outline:0;border-color:var(--a);box-shadow:0 0 0 3px rgba(42,212,192,.15)}
 .izf button{width:44px;height:44px;flex:none;border:0;border-radius:14px;background:linear-gradient(135deg,#2ad4c0,#2a9fd6);color:#04121c;cursor:pointer;font-size:18px;font-weight:800}
-.izf button:disabled{opacity:.5;cursor:default}.izn{padding:0 14px 10px;font-size:11px;color:var(--mut);text-align:center}
+.izf button:disabled{opacity:.5;cursor:default}.izxp{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--a);font-weight:600}
+.izn{padding:0 14px 10px;font-size:11px;color:var(--mut);text-align:center}
 .izform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.izform input,.izform textarea{padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:13.5px Inter,system-ui}
 .izform button{align-self:flex-start;padding:8px 14px;border-radius:10px;border:0;background:var(--a);color:#04121c;font-weight:700;cursor:pointer}
 @media(max-width:600px){#izp{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}#izb{right:14px;bottom:14px}#izt{right:92px;bottom:34px}}
@@ -88,6 +89,15 @@ function izemClient() {
   const KEY = 'izem-v1';
   let msgs: { role: string; content: string }[] = [];
   let busy = false;
+  let expertOk = false;
+  try { expertOk = sessionStorage.getItem('izem-expert') === '1'; } catch { /* ignoré */ }
+  function enableExpert() {
+    expertOk = true;
+    try { sessionStorage.setItem('izem-expert', '1'); } catch { /* ignoré */ }
+    const lastQ = [...msgs].reverse().find((m) => m.role === 'user');
+    if (msgs.length && msgs[msgs.length - 1].role === 'assistant') msgs.pop();
+    if (lastQ) { msgs.pop(); ask(lastQ.content, true); }
+  }
 
   try { const s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.m)) msgs = s.m.slice(-20); } catch { /* stockage indisponible */ }
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ m: msgs.slice(-20) })); } catch { /* ignoré */ } };
@@ -127,7 +137,7 @@ function izemClient() {
     return r.querySelector('.izbub') as any;
   }
 
-  const ACT = /\[\[(scan|go|contact)(?::([^\]|]+))?(?:\|([^\]]+))?\]\]/g;
+  const ACT = /\[\[(scan|go|contact|expert)(?::([^\]|]+))?(?:\|([^\]]+))?\]\]/g;
   function render(bub: any, text: string, final: boolean) {
     const clean = text.replace(ACT, '').replace(/\[\[[^\]]*$/, '').trim();
     bub.innerHTML = '';
@@ -142,6 +152,7 @@ function izemClient() {
       if (a[1] === 'scan' && a[2]) box.appendChild(button('🔍 Analyser ' + a[2].trim(), () => runScan(a[2].trim())));
       else if (a[1] === 'go' && a[2] && a[2].trim().startsWith('/')) { const l = document.createElement('a'); l.href = a[2].trim(); l.textContent = (a[3] || 'Ouvrir').trim() + ' →'; box.appendChild(l); }
       else if (a[1] === 'contact') box.appendChild(button('✉️ Écrire à l\'équipe', contactForm));
+      else if (a[1] === 'expert' && authed) box.appendChild(button('⚡ Activer le mode expert', enableExpert));
     }
     bub.closest('.izr')!.after(box);
     scrollEnd();
@@ -187,11 +198,11 @@ function izemClient() {
     return c;
   }
 
-  async function ask(text: string) {
+  async function ask(text: string, silent = false) {
     text = text.trim();
     if (!text || busy) return;
     chips.hidden = true;
-    row('me').textContent = text;
+    if (!silent) row('me').textContent = text;
     msgs.push({ role: 'user', content: text });
     save();
     // Raccourci : un nom de domaine seul, ou « analyse … », lance directement l'analyse
@@ -201,8 +212,10 @@ function izemClient() {
     const bub = row('bot');
     bub.innerHTML = '<span class="izdots"><i></i><i></i><i></i></span>';
     let out = '';
+    let left: string | null = null;
     try {
-      const r = await fetch('/api/izem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: msgs.slice(-8), ctx: context() }) });
+      const r = await fetch('/api/izem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: msgs.slice(-8), ctx: context(), expert: expertOk }) });
+      left = r.headers.get('x-izem-left');
       if (!r.body) throw new Error('flux');
       const rd = r.body.getReader(), dec = new TextDecoder();
       for (;;) {
@@ -217,6 +230,7 @@ function izemClient() {
       out = 'Oups, la connexion a été interrompue. Réessayez dans un instant. [[contact]]';
     }
     render(bub, out, true);
+    if (left !== null) { const n = document.createElement('div'); n.className = 'izxp'; n.textContent = '⚡ Mode expert · ' + (left === '0' ? 'prochaine question : 1 crédit' : left + ' question(s) restante(s) sur ce crédit'); bub.appendChild(n); }
     msgs.push({ role: 'assistant', content: out });
     save();
     busy = false; send.disabled = false;
@@ -284,6 +298,6 @@ export function izemWidget() {
 <button id="izr" type="button" title="Nouvelle conversation" aria-label="Nouvelle conversation">↺</button><button id="izx" type="button" title="Fermer" aria-label="Fermer">✕</button></div>
 <div class="izm" id="izm" aria-live="polite"></div><div class="izchips" id="izc"></div>
 <div class="izf"><textarea id="izi" rows="1" placeholder="Posez votre question ou un nom de domaine…" aria-label="Votre message"></textarea><button id="izs" type="button" aria-label="Envoyer">➤</button></div>
-<div class="izn">Réponses générées par IA, à vérifier · ne partagez pas de mot de passe</div></section>
+<div class="izn">Questions simples gratuites · mode expert 1 crédit / 5 questions · réponses IA à vérifier</div></section>
 <script>var __name=function(f){return f};(${izemClient.toString()})()</script>`);
 }

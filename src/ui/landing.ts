@@ -30,7 +30,7 @@ export function pricing(loggedIn: boolean) {
 const COST_ROWS: [string, string][] = [
   ['Analyse passive (60+ contrôles)', `${COSTS.passive} crédit`], ['Contrôle de surveillance', `${COSTS.monitor} crédit (inclus Pro)`],
   ['Cartographie IP et sous-domaines', '2 crédits (inclus Pro)'], ['Recherche de domaines sosies', '2 crédits (inclus Pro)'], ['Analyse d\'une adresse IP', '2 crédits (inclus Pro)'],
-  ['Analyse approfondie (domaine vérifié)', `${COSTS.active} crédits`], ['Configuration prête à coller', 'Gratuit'], ['Checklist NIS2', 'Offre Pro'],
+  ['Analyse approfondie (domaine vérifié)', `${COSTS.active} crédits`], ['Configuration prête à coller', 'Gratuit'], ['Assistant Izem : questions simples', 'Gratuit'], ['Izem mode expert (rapport, correctifs)', '1 crédit / 5 questions (inclus Pro)'], ['Checklist NIS2', 'Offre Pro'],
 ];
 const FAQ: [string, string][] = [
   ['Les crédits expirent-ils ?', 'Non. Les crédits achetés restent sur votre compte sans limite de durée.'],

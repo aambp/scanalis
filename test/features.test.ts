@@ -138,3 +138,17 @@ describe('sous-domaines abandonnés', () => {
     expect(t).toHaveLength(2);
   });
 });
+
+import { needsExpert } from '../src/addons/izem';
+describe('Izem : questions simples ou expertes', () => {
+  it('garde gratuites les questions générales', () => {
+    for (const q of ['C\'est quoi une CSP ?', 'Combien coûte une analyse ?', 'Les crédits expirent-ils ?', 'Bonjour', 'Que contient l\'offre Pro ?']) expect(needsExpert(q, {})).toBe(false);
+  });
+  it('détecte les questions poussées', () => {
+    expect(needsExpert('Comment configurer HSTS sur nginx ?', {})).toBe(true);
+    expect(needsExpert('Donne-moi les étapes pour corriger DMARC', {})).toBe(true);
+    expect(needsExpert('Par quoi commencer ?', { scanId: 'abc' })).toBe(true);
+    expect(needsExpert('Explique mes points critiques', { scanId: 'abc' })).toBe(true);
+    expect(needsExpert('Par quoi commencer ?', {})).toBe(false);
+  });
+});

@@ -36,7 +36,7 @@ Tables : `users` (plan Pro, marque), `sessions`, `magic_links`, `credit_ledger` 
 
 ## Izem
 
-Actions renvoyées par l'IA en fin de réponse : `[[scan:domaine]]`, `[[go:/chemin|Libellé]]`, `[[contact]]` (rendues en boutons). Quotas journaliers dans `anon_scans` (`@izem`) : 15 sans compte, 60 connecté, 300 Pro/admin. Le contexte d'un rapport n'est envoyé que s'il appartient à l'utilisateur.
+Actions renvoyées par l'IA en fin de réponse : `[[scan:domaine]]`, `[[go:/chemin|Libellé]]`, `[[contact]]` (rendues en boutons). Deux modes : simple (Llama 8B, gratuit, sans lecture du rapport) et expert (Llama 70B, lit le rapport ; `needsExpert()` décide ; consentement explicite `[[expert]]` puis 1 crédit débité toutes les `IZEM_EXPERT_PACK` questions, compteur `@izem-expert`, remboursé si l'IA échoue ; gratuit Pro/admin). Quotas journaliers dans `anon_scans` (`@izem`) : 15 sans compte, 60 connecté, 300 Pro/admin. Le contexte d'un rapport n'est envoyé que s'il appartient à l'utilisateur.
 
 ## Pièges connus
 
