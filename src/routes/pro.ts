@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { html, raw } from 'hono/html';
 import { normalizeHost } from '../core/guard';
-import { AI_MODEL, type Env, type User, isAdmin, now } from '../core/lib';
+import { AI_MODEL, AI_OPTS, aiText, type Env, type User, isAdmin, now } from '../core/lib';
 import { sendBranded } from '../core/mail';
 import { sitesTable } from '../core/email';
 import { runUserScan } from '../scan/run';
@@ -53,9 +53,9 @@ export function proRoutes(page: Page, flash: Flash) {
     try {
       const out: any = await (c.env.AI as any).run(AI_MODEL, {
         messages: [{ role: 'system', content: 'Tu es un expert en sécurité web qui conseille des PME françaises. Réponses exactes, concrètes, sans jargon inutile.' }, { role: 'user', content: prompt }],
-        max_tokens: 700,
+        max_tokens: 700, ...AI_OPTS,
       });
-      const text = String(out?.response ?? '').trim();
+      const text = aiText(out);
       if (!text) throw new Error('vide');
       await c.env.DB.prepare('INSERT OR REPLACE INTO ai_explanations (scan_id, check_id, user_id, text, created_at) VALUES (?,?,?,?,?)').bind(id, check, u.id, text, now()).run();
       return c.json({ text });

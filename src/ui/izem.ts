@@ -89,11 +89,8 @@ function izemClient() {
   const KEY = 'izem-v1';
   let msgs: { role: string; content: string }[] = [];
   let busy = false;
-  let consentOk = false;
-  try { consentOk = sessionStorage.getItem('izem-ai') === '1'; } catch { /* ignoré */ }
-  // Relance la dernière question avec l'IA (payante) ; consent = l'utilisateur accepte le coût
-  function retryAI(consent: boolean) {
-    if (consent) { consentOk = true; try { sessionStorage.setItem('izem-ai', '1'); } catch { /* ignoré */ } }
+  // Relance la dernière question en demandant une réponse rédigée par l'IA
+  function retryAI() {
     const lastQ = [...msgs].reverse().find((m) => m.role === 'user');
     if (!lastQ) return;
     while (msgs.length && msgs[msgs.length - 1].role === 'assistant') msgs.pop();
@@ -153,8 +150,7 @@ function izemClient() {
       if (a[1] === 'scan' && a[2]) box.appendChild(button('🔍 Analyser ' + a[2].trim(), () => runScan(a[2].trim())));
       else if (a[1] === 'go' && a[2] && a[2].trim().startsWith('/')) { const l = document.createElement('a'); l.href = a[2].trim(); l.textContent = (a[3] || 'Ouvrir').trim() + ' →'; box.appendChild(l); }
       else if (a[1] === 'contact') box.appendChild(button('✉️ Écrire à l\'équipe', contactForm));
-      else if (a[1] === 'consent' && authed) box.appendChild(button('✦ Demander à l\'IA (1 crédit / 5 questions)', () => retryAI(true)));
-      else if (a[1] === 'ai' && authed) box.appendChild(button('✦ Réponse détaillée par l\'IA', () => retryAI(false)));
+      else if (a[1] === 'ai') box.appendChild(button('✦ Réponse détaillée par l\'IA', retryAI));
     }
     bub.closest('.izr')!.after(box);
     scrollEnd();
@@ -216,7 +212,7 @@ function izemClient() {
     let out = '';
     let left: string | null = null;
     try {
-      const r = await fetch('/api/izem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: msgs.slice(-8), ctx: context(), ai: forceAI, consent: consentOk }) });
+      const r = await fetch('/api/izem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: msgs.slice(-8), ctx: context(), ai: forceAI }) });
       left = r.headers.get('x-izem-left');
       if (!r.body) throw new Error('flux');
       const rd = r.body.getReader(), dec = new TextDecoder();
@@ -232,7 +228,7 @@ function izemClient() {
       out = 'Oups, la connexion a été interrompue. Réessayez dans un instant. [[contact]]';
     }
     render(bub, out, true);
-    if (left !== null) { const n = document.createElement('div'); n.className = 'izxp'; n.textContent = '✦ Réponse IA · ' + (left === '0' ? 'prochaine question IA : 1 crédit' : left + ' question(s) IA restante(s) sur ce crédit'); bub.appendChild(n); }
+    if (left) { const n = document.createElement('div'); n.className = 'izxp'; n.textContent = '✦ Réponse IA · encore ' + left + ' aujourd\'hui'; bub.appendChild(n); }
     msgs.push({ role: 'assistant', content: out });
     save();
     busy = false; send.disabled = false;
@@ -300,6 +296,6 @@ export function izemWidget() {
 <button id="izr" type="button" title="Nouvelle conversation" aria-label="Nouvelle conversation">↺</button><button id="izx" type="button" title="Fermer" aria-label="Fermer">✕</button></div>
 <div class="izm" id="izm" aria-live="polite"></div><div class="izchips" id="izc"></div>
 <div class="izf"><textarea id="izi" rows="1" placeholder="Posez votre question ou un nom de domaine…" aria-label="Votre message"></textarea><button id="izs" type="button" aria-label="Envoyer">➤</button></div>
-<div class="izn">Réponses de la base gratuites · IA : 1 crédit / 5 questions · à vérifier</div></section>
+<div class="izn">Gratuit · réponses IA à vérifier · ne partagez pas de mot de passe</div></section>
 <script>var __name=function(f){return f};(${izemClient.toString()})()</script>`);
 }

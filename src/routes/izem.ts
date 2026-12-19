@@ -1,6 +1,6 @@
-// Izem : réponses gratuites sans IA (FAQ, guides, rapport) ; réponses par l'IA Cloudflare payantes (1 crédit / IZEM_AI_PACK, gratuit Pro/admin).
+// Izem : réponses sans IA (FAQ, guides, rapport) d'abord ; sinon IA Cloudflare gratuite dans la limite IZEM_AI_DAILY.
 import { Hono } from 'hono';
-import { contactEmail, isAdmin, IZEM_AI_PACK, now, sha256 } from '../core/lib';
+import { contactEmail, isAdmin, IZEM_AI_DAILY, now, sha256 } from '../core/lib';
 import { sendBranded } from '../core/mail';
 import { izemStream, type Msg, pageContext } from '../addons/izem';
 import { freeAnswer } from '../addons/izem-faq';
@@ -36,36 +36,24 @@ export function izemRoutes() {
     }
     if (!body.ai) {
       const free = freeAnswer(c.env, q, report);
-      if (free) return reply(free + (u ? '\n[[ai]]' : ''), 'free');
+      if (free) return reply(free + '\n[[ai]]', 'free');
     }
 
-    // 2. Réponse par l'IA : payante
+    // 2. Réponse par l'IA (Gemma 4, coût quasi nul) : gratuite dans une limite par jour
     if (!c.env.AI) return reply('Je suis momentanément indisponible, réessayez dans un instant. [[contact]]', 'error');
     const unlimited = !!u && (isAdmin(c.env, u.email) || (await isProUser(c.env, u)));
-    if (!u) return reply(`Je n'ai pas cette réponse dans ma base. Pour une réponse rédigée par l'IA, créez un compte gratuit (${c.env.FREE_CREDITS ?? '3'} crédits offerts) : 1 crédit pour ${IZEM_AI_PACK} questions. Vous pouvez aussi écrire à l'équipe.\n[[go:/connexion|Créer un compte]]\n[[contact]]`, 'need-account');
-    const key = await sha256(`u:${u.id}:izem`);
-    if (!(await quota(c, key, unlimited ? 300 : 60))) return reply('Limite de questions IA atteinte pour aujourd\'hui. Mes réponses sans IA restent disponibles.', 'limit');
-    let debited = false;
-    const head: Record<string, string> = {};
-    if (!unlimited) {
-      if (!body.consent) return reply(`Je n'ai pas cette réponse dans ma base gratuite. Je peux demander à l'**IA**, qui lit votre rapport et rédige une réponse adaptée : **1 crédit pour ${IZEM_AI_PACK} questions** (illimité en Pro).\n[[consent]]\n[[contact]]`, 'need-consent');
-      const xKey = await sha256(`u:${u.id}:izem-ai`);
-      const done = (await c.env.DB.prepare('SELECT COUNT(*) n FROM anon_scans WHERE ip_hash=?').bind(xKey).first<{ n: number }>())?.n ?? 0;
-      if (done % IZEM_AI_PACK === 0) {
-        const d = await c.env.DB.prepare(`INSERT INTO credit_ledger (user_id, delta, reason, note, created_at)
-          SELECT ?1, -1, 'scan', 'Assistant Izem IA (${IZEM_AI_PACK} questions)', ?2 WHERE (SELECT COALESCE(SUM(delta),0) FROM credit_ledger WHERE user_id=?1) >= 1`).bind(u.id, now()).run();
-        if (!d.meta.changes) return reply('Votre solde de crédits est épuisé : rechargez pour utiliser l\'IA. Mes réponses sans IA restent gratuites.\n[[go:/tarifs|Recharger mes crédits]]', 'no-credit');
-        debited = true;
-      }
-      await c.env.DB.prepare('INSERT INTO anon_scans (ip_hash, hostname, created_at) VALUES (?, ?, ?)').bind(xKey, '@izem-ai', now()).run();
-      head['x-izem-left'] = String(IZEM_AI_PACK - 1 - (done % IZEM_AI_PACK));
-    }
+    const max = unlimited ? IZEM_AI_DAILY.pro : u ? IZEM_AI_DAILY.user : IZEM_AI_DAILY.anon;
+    const key = await sha256((u ? `u:${u.id}` : `ip:${c.req.header('cf-connecting-ip') ?? 'x'}`) + ':izem');
+    const used = (await c.env.DB.prepare('SELECT COUNT(*) n FROM anon_scans WHERE ip_hash=? AND created_at > ?').bind(key, now() - DAY).first<{ n: number }>())?.n ?? 0;
+    if (used >= max) return reply(u
+      ? `Vous avez utilisé vos ${max} réponses IA du jour. Mes réponses sans IA restent disponibles, et l'offre Pro rend l'IA illimitée.\n[[go:/tarifs#pro|Découvrir l'offre Pro]]`
+      : `Vous avez utilisé vos ${max} réponses IA du jour sans compte. Créez un compte gratuit pour en avoir ${IZEM_AI_DAILY.user} par jour.\n[[go:/connexion|Créer un compte]]`, 'limit');
     await c.env.DB.prepare('INSERT INTO anon_scans (ip_hash, hostname, created_at) VALUES (?, ?, ?)').bind(key, '@izem', now()).run();
     try {
-      return new Response(await izemStream(c.env, msgs, await pageContext(c.env, u, ctx)), { headers: { ...TXT, 'x-izem-mode': 'ai', ...head } });
+      return new Response(await izemStream(c.env, msgs, await pageContext(c.env, u, ctx)), { headers: { ...TXT, 'x-izem-mode': 'ai', 'x-izem-left': unlimited ? '' : String(max - used - 1) } });
     } catch (e) {
       console.error('izem', e);
-      if (debited) await c.env.DB.prepare(`INSERT INTO credit_ledger (user_id, delta, reason, note, granted_by, created_at) VALUES (?, 1, 'admin', 'Remboursement Izem', 'system', ?)`).bind(u.id, now()).run();
+      await c.env.DB.prepare('DELETE FROM anon_scans WHERE ip_hash=? AND hostname=? AND created_at > ?').bind(key, '@izem', now() - 60_000).run();
       return reply('Je n\'ai pas pu répondre cette fois-ci. Réessayez, ou écrivez à l\'équipe. [[contact]]', 'error');
     }
   });

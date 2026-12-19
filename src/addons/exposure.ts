@@ -1,7 +1,7 @@
 // « Mon exposition » : ce que tout site voit de vous (IP, opérateur, localisation) + ports ouverts, listes noires, fuite WebRTC côté client
 import { doh } from '../core/dns';
 import { isPrivateIp } from '../core/guard';
-import { AI_MODEL } from '../core/lib';
+import { AI_MODEL, AI_OPTS, aiText } from '../core/lib';
 
 const UA = 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)';
 const VPN_ORG = /vpn|nord|proton|mullvad|express|surfshark|private internet|cyberghost|windscribe|ipvanish|hide\.me|cloudflare|m247|datacamp|cdn77|choopa|vultr|digitalocean|linode|akamai|leaseweb|hetzner|ovh|amazon|google|microsoft|oracle|scaleway|contabo|zscaler|tor/i;
@@ -52,7 +52,7 @@ Donne en français des conseils concrets et priorisés, pour un non-spécialiste
 Format : titres courts en **gras**, listes numérotées. 230 mots maximum. N'invente rien.`;
   const out: any = await env.AI.run(AI_MODEL, {
     messages: [{ role: 'system', content: 'Tu es un expert en cybersécurité qui conseille des particuliers et des TPE françaises. Concret, exact, rassurant mais honnête.' }, { role: 'user', content: prompt }],
-    max_tokens: 700,
+    max_tokens: 700, ...AI_OPTS,
   });
-  return String(out?.response ?? '').trim();
+  return aiText(out);
 }

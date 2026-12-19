@@ -1,5 +1,5 @@
 // Izem, l'assistant IA de Cyberalis : connaissances du service, contexte de la page, réponse en flux.
-import { AI_MODEL, COSTS, type Env, IZEM_AI_PACK, PACKS, type User } from '../core/lib';
+import { AI_MODEL, AI_OPTS, aiDelta, COSTS, type Env, IZEM_AI_DAILY, PACKS, type User } from '../core/lib';
 import { PRO_PLAN } from '../core/stripe';
 import { DOCS } from '../content/help';
 import type { ScanResult } from '../scan/types';
@@ -19,7 +19,7 @@ CYBERALIS
 - Modules : cartographie IP (ports, CVE, sous-domaines abandonnés, voisins d'hébergement) 2 crédits ; domaines sosies 2 crédits ; audit accessibilité RGAA ; configuration prête à coller (gratuit : en-têtes et CSP pour Nginx, Apache, Caddy, Cloudflare, Express) ; checklist NIS2 (Pro) ; analyse d'une adresse IP 2 crédits ; analyse approfondie ${COSTS.active} crédits (domaine vérifié).
 - Surveillance : ${COSTS.monitor} crédit par contrôle (inclus en Pro), alertes e-mail et Slack/Teams/Discord (note en baisse, nouveau port, certificat émis, expiration).
 - Tarifs : ${env.FREE_CREDITS ?? '3'} crédits offerts à l'inscription, essai sans compte. Packs : ${PACKS.map((p) => `${p.label} ${eur(p.priceCents)}`).join(', ')}. Crédits sans expiration, remboursés si l'analyse échoue. Offre Pro ${eur(PRO_PLAN.priceCents)}/mois : ${PRO_PLAN.credits} crédits par mois, surveillance, cartographie et sosies inclus, parc multi-sites, comparaison concurrents, marque blanche, NIS2.
-- Izem : réponses de la base de connaissances gratuites ; réponses rédigées par l'IA 1 crédit pour ${IZEM_AI_PACK} questions, illimitées en Pro.
+- Izem : gratuit ; réponses rédigées par l'IA limitées à ${IZEM_AI_DAILY.user} par jour avec un compte (${IZEM_AI_DAILY.anon} sans compte), illimitées en Pro.
 - Autres : API /api, badge de note, parrainage, rapport PDF et lien de partage.
 - Guides : ${DOCS.map((d) => `${d.title} (/aide/${d.slug})`).join(' ; ')}.
 
@@ -52,7 +52,7 @@ export async function izemStream(env: Env, msgs: Msg[], context: string): Promis
   const history = msgs.slice(-8).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 1500) }));
   const sse = (await (env.AI as any).run(AI_MODEL as any, {
     messages: [{ role: 'system', content: knowledge(env) }, { role: 'system', content: `CONTEXTE\n${context}` }, ...history],
-    stream: true, max_tokens: 700, temperature: 0.4,
+    stream: true, max_tokens: 700, temperature: 0.4, ...AI_OPTS,
   } as any)) as unknown as ReadableStream<Uint8Array>;
   const dec = new TextDecoder(), enc = new TextEncoder();
   let buf = '';
@@ -65,7 +65,7 @@ export async function izemStream(env: Env, msgs: Msg[], context: string): Promis
         if (!l.startsWith('data:')) continue;
         const d = l.slice(5).trim();
         if (!d || d === '[DONE]') continue;
-        try { const t = JSON.parse(d).response; if (t) ctl.enqueue(enc.encode(t)); } catch { /* fragment ignoré */ }
+        try { const t = aiDelta(JSON.parse(d)); if (t) ctl.enqueue(enc.encode(t)); } catch { /* fragment ignoré */ }
       }
     },
   }));

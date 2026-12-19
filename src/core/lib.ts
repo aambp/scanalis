@@ -52,6 +52,12 @@ export const isAdmin =(env: Env, email?: string | null) =>
   !!email && (env.ADMIN_EMAILS ?? '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).includes(email.toLowerCase());
 
 /** Modèle Workers AI utilisé pour les explications et conseils (réponses plafonnées à 700 jetons, mises en cache). */
-export const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-/** Izem : 1 crédit couvre ce nombre de réponses par IA (gratuit Pro/admin). Les réponses sans IA sont gratuites. */
-export const IZEM_AI_PACK = 5;
+export const AI_MODEL = '@cf/google/gemma-4-26b-a4b-it'; // ~6x moins cher que Llama 70B, non déprécié (déc. 2026)
+/** Options communes : pas de raisonnement caché (facturé sans être affiché). */
+export const AI_OPTS = { chat_template_kwargs: { enable_thinking: false } };
+/** Texte d'une réponse Workers AI, quel que soit le format (historique { response } ou compatible OpenAI). */
+export const aiText = (out: any): string => String(out?.response ?? out?.choices?.[0]?.message?.content ?? '').trim();
+/** Texte d'un fragment de flux (SSE) ; les fragments de raisonnement sont ignorés. */
+export const aiDelta = (j: any): string => (typeof j?.response === 'string' ? j.response : j?.choices?.[0]?.delta?.content ?? '') || '';
+/** Izem : réponses par IA gratuites dans cette limite par jour ; les réponses sans IA sont illimitées. */
+export const IZEM_AI_DAILY = { anon: 5, user: 20, pro: 300 };

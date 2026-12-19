@@ -24,13 +24,13 @@ export function pricing(loggedIn: boolean) {
 <div class="k">Crédits</div><h3>${p.label}</h3><div class="price">${eur(p.priceCents)}</div><div class="mut small">${(p.priceCents / 100 / p.credits).toFixed(2).replace('.', ',')} € l'analyse · sans expiration</div>
 <ul class="ticks-l">${li('Analyses passives complètes')}${li('Rapport PDF et lien de partage')}${li('Surveillance : 1 crédit par contrôle')}</ul>${cta('Acheter', `/achat/${p.id}`, i === 1)}</div>`)}
 <div class="card plan pro" id="pro"><span class="badge">Pro</span><div class="k">Abonnement</div><h3>${PRO_PLAN.label}</h3><div class="price">${eur(PRO_PLAN.priceCents)}<small>/mois</small></div><div class="mut small">${PRO_PLAN.credits} crédits chaque mois · sans engagement</div>
-<ul class="ticks-l">${li('Surveillance, cartographie IP et sosies inclus')}${li('Parc multi-sites et comparaison concurrents')}${li('Rapports à votre marque, checklist NIS2')}${li('60 explications IA par jour')}</ul>${cta('Passer Pro', '/compte/pro', true)}</div></div>`;
+<ul class="ticks-l">${li('Surveillance, cartographie IP et sosies inclus')}${li('Parc multi-sites et comparaison concurrents')}${li('Rapports à votre marque, checklist NIS2')}${li('Izem illimité, 60 explications IA par jour')}</ul>${cta('Passer Pro', '/compte/pro', true)}</div></div>`;
 }
 
 const COST_ROWS: [string, string][] = [
   ['Analyse passive (60+ contrôles)', `${COSTS.passive} crédit`], ['Contrôle de surveillance', `${COSTS.monitor} crédit (inclus Pro)`],
   ['Cartographie IP et sous-domaines', '2 crédits (inclus Pro)'], ['Recherche de domaines sosies', '2 crédits (inclus Pro)'], ['Analyse d\'une adresse IP', '2 crédits (inclus Pro)'],
-  ['Analyse approfondie (domaine vérifié)', `${COSTS.active} crédits`], ['Configuration prête à coller', 'Gratuit'], ['Assistant Izem : réponses de sa base', 'Gratuit'], ['Izem : réponses rédigées par l\'IA', '1 crédit / 5 questions (illimité Pro)'], ['Checklist NIS2', 'Offre Pro'],
+  ['Analyse approfondie (domaine vérifié)', `${COSTS.active} crédits`], ['Configuration prête à coller', 'Gratuit'], ['Assistant Izem', 'Gratuit (IA : 20 réponses/jour, illimité Pro)'], ['Checklist NIS2', 'Offre Pro'],
 ];
 const FAQ: [string, string][] = [
   ['Les crédits expirent-ils ?', 'Non. Les crédits achetés restent sur votre compte sans limite de durée.'],
