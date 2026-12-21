@@ -13,7 +13,7 @@
   "ai": { "binding": "AI" },
   "browser": { "binding": "BROWSER" },
   "observability": { "enabled": true },
-  "triggers": { "crons": ["17 * * * *"] },
+  "triggers": { "crons": ["17 * * * *", "* * * * *"] },
   "vars": {
     "APP_URL": "https://cyberalis.amn-conseil.fr",
     "MAIL_FROM": "Cyberalis <no-reply@amn-conseil.fr>",

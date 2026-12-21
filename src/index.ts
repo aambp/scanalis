@@ -12,6 +12,8 @@ import { accountRoutes } from './routes/account';
 import { scanRoutes } from './routes/scans';
 import { hookRoutes } from './routes/hooks';
 import { izemRoutes } from './routes/izem';
+import { uptimeRoutes } from './routes/uptime';
+import { purgeUptime, runUptime } from './watch/uptime';
 import { type AppEnv, flash, msg, page } from './routes/_shared';
 import { runMonitors } from './watch/monitor';
 import { reapStaleEngineScans } from './scan/engine';
@@ -44,6 +46,7 @@ app.route('/', accountRoutes());
 app.route('/', scanRoutes());
 app.route('/', hookRoutes());
 app.route('/', izemRoutes());
+app.route('/', uptimeRoutes());
 app.route('/admin', adminRoutes(page, flash));
 app.route('/', growthRoutes(page, flash));
 app.route('/', proRoutes(page, flash));
@@ -54,5 +57,8 @@ app.onError((err, c) => { console.error(err); return page(c, 'Erreur', msg('Une 
 
 export default {
   fetch: app.fetch,
-  scheduled: (e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(Promise.all([runMonitors(env), reapStaleEngineScans(env), monthlyReports(env, new Date(e.scheduledTime))])),
+  // « * * * * * » : disponibilité chaque minute ; « 17 * * * * » : analyses planifiées, purge, rapports mensuels
+  scheduled: (e: ScheduledController, env: Env, ctx: ExecutionContext) => ctx.waitUntil(e.cron === '* * * * *'
+    ? runUptime(env, e.scheduledTime)
+    : Promise.all([runMonitors(env), reapStaleEngineScans(env), monthlyReports(env, new Date(e.scheduledTime)), purgeUptime(env)])),
 };

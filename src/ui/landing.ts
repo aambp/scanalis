@@ -24,13 +24,13 @@ export function pricing(loggedIn: boolean) {
 <div class="k">Crédits</div><h3>${p.label}</h3><div class="price">${eur(p.priceCents)}</div><div class="mut small">${(p.priceCents / 100 / p.credits).toFixed(2).replace('.', ',')} € l'analyse · sans expiration</div>
 <ul class="ticks-l">${li('Analyses passives complètes')}${li('Rapport PDF et lien de partage')}${li('Surveillance : 1 crédit par contrôle')}</ul>${cta('Acheter', `/achat/${p.id}`, i === 1)}</div>`)}
 <div class="card plan pro" id="pro"><span class="badge">Pro</span><div class="k">Abonnement</div><h3>${PRO_PLAN.label}</h3><div class="price">${eur(PRO_PLAN.priceCents)}<small>/mois</small></div><div class="mut small">${PRO_PLAN.credits} crédits chaque mois · sans engagement</div>
-<ul class="ticks-l">${li('Surveillance, cartographie IP et sosies inclus')}${li('Parc multi-sites et comparaison concurrents')}${li('Rapports à votre marque, checklist NIS2')}${li('Izem illimité, 60 explications IA par jour')}</ul>${cta('Passer Pro', '/compte/pro', true)}</div></div>`;
+<ul class="ticks-l">${li('Disponibilité chaque minute (50 sites)')}${li('Surveillance, cartographie IP et sosies inclus')}${li('Parc multi-sites et comparaison concurrents')}${li('Rapports à votre marque, checklist NIS2')}${li('Izem illimité, 60 explications IA par jour')}</ul>${cta('Passer Pro', '/compte/pro', true)}</div></div>`;
 }
 
 const COST_ROWS: [string, string][] = [
   ['Analyse passive (60+ contrôles)', `${COSTS.passive} crédit`], ['Contrôle de surveillance', `${COSTS.monitor} crédit (inclus Pro)`],
   ['Cartographie IP et sous-domaines', '2 crédits (inclus Pro)'], ['Recherche de domaines sosies', '2 crédits (inclus Pro)'], ['Analyse d\'une adresse IP', '2 crédits (inclus Pro)'],
-  ['Analyse approfondie (domaine vérifié)', `${COSTS.active} crédits`], ['Configuration prête à coller', 'Gratuit'], ['Assistant Izem', 'Gratuit (IA : 20 réponses/jour, illimité Pro)'], ['Checklist NIS2', 'Offre Pro'],
+  ['Analyse approfondie (domaine vérifié)', `${COSTS.active} crédits`], ['Disponibilité (5 sites, toutes les 5 min)', 'Gratuit'], ['Disponibilité Pro (50 sites, chaque minute)', 'Offre Pro'], ['Configuration prête à coller', 'Gratuit'], ['Assistant Izem', 'Gratuit (IA : 20 réponses/jour, illimité Pro)'], ['Checklist NIS2', 'Offre Pro'],
 ];
 const FAQ: [string, string][] = [
   ['Les crédits expirent-ils ?', 'Non. Les crédits achetés restent sur votre compte sans limite de durée.'],
@@ -57,6 +57,8 @@ const GROUPS: { k: string; t: string; items: [any, string, string][] }[] = [
     [ICON.user, 'RGPD', 'Traceurs sans consentement, cookies posés d\'office, mentions légales.'],
     [ICON.globe, 'Réputation', 'Listes de blocage Cloudflare, Quad9 et fuites de données connues.'] ] },
   { k: 'Surveillance', t: 'Soyez prévenu avant vos clients', items: [
+    [ICON.bolt, 'Disponibilité 24 h/24', 'Votre site contrôlé toutes les 1 à 5 minutes : notification push sur votre téléphone dès qu\'il tombe. Gratuit jusqu\'à 5 sites.'],
+    [ICON.globe, 'Page de statut publique', 'Disponibilité sur 30 jours et incidents, à partager avec vos clients.'],
     [ICON.bell, 'Alertes de changement', 'Note en baisse, nouveau port ouvert, nouvelle technologie : alerte immédiate.'],
     [ICON.key, 'Certificats émis', 'Un certificat créé pour votre domaine sans vous ? Vous le savez dans l\'heure.'],
     [ICON.share, 'Slack, Teams, Discord', 'Alertes dans vos canaux, en plus des e-mails et du rapport mensuel.'] ] },
@@ -113,7 +115,7 @@ export function landing(loggedIn: boolean, freeCredits: string, sitekey?: string
 <p>Une note de A à F en 10 secondes, des correctifs prêts à copier, et une surveillance qui vous prévient avant vos clients.</p>
 ${loggedIn ? scanForm(sitekey) : html`<form method="post" action="/essai" class="row" data-scan data-stream><input type="text" name="host" placeholder="votre-site.fr" required autocomplete="off" inputmode="url"><button class="btn">${ICON.radar} Analyser gratuitement</button></form>`}
 <div class="ticks"><span>Sans compte</span><span>${freeCredits} rapports complets offerts</span><span>Sans intrusion</span></div></div>${preview}</div></section>
-<div class="stats">${[['60+', 'contrôles par analyse'], ['10 s', 'pour une note complète'], ['24 h/24', 'surveillance et alertes'], ['0', 'installation requise']].map(([b, s]) => html`<div><b>${b}</b><span>${s}</span></div>`)}</div>
+<div class="stats">${[['60+', 'contrôles par analyse'], ['10 s', 'pour une note complète'], ['1 min', 'entre une panne et votre alerte'], ['0', 'installation requise']].map(([b, s]) => html`<div><b>${b}</b><span>${s}</span></div>`)}</div>
 <section class="fgrp"><div class="k">Comment ça marche</div><h2>Trois étapes, aucune compétence technique</h2><div class="steps">
 ${step('1', 'Analysez', 'Saisissez votre adresse : 60 contrôles passifs en quelques secondes, sans toucher à votre site.')}
 ${step('2', 'Corrigez', 'Chaque point vient avec la ligne de configuration à coller et une explication par l\'IA.')}

@@ -158,3 +158,25 @@ describe('Izem : réponses gratuites sans IA', () => {
     expect(freeAnswer(env, 'Mon hébergeur refuse de modifier la configuration, quelles alternatives pour un site Wix ?')).toBeNull();
   });
 });
+
+import { isDue, probe } from '../src/watch/uptime';
+import { normalizeMonitorUrl } from '../src/routes/uptime';
+describe('disponibilité', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('valide les URL surveillées', () => {
+    expect(normalizeMonitorUrl('monsite.fr/sante?x=1')).toBe('https://monsite.fr/sante?x=1');
+    expect(normalizeMonitorUrl('http://api.monsite.fr')).toBe('http://api.monsite.fr/');
+    for (const bad of ['http://localhost', 'https://192.168.1.10', 'https://user:pw@monsite.fr', 'https://monsite.fr:8080']) expect(normalizeMonitorUrl(bad)).toBeNull();
+  });
+  it('répartit les contrôles toutes les 5 minutes', () => {
+    const hits = Array.from({ length: 10 }, (_, m) => isDue('abc', 5, m)).filter(Boolean).length;
+    expect(hits).toBe(2);
+    expect(isDue('abc', 1, 7)).toBe(true);
+  });
+  it('détecte erreur HTTP, mot-clé absent et succès', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => u.includes('ko') ? new Response('err', { status: 503 }) : new Response('<h1>Boutique</h1>')));
+    expect(await probe('https://ko.fr/')).toMatchObject({ ok: false, code: 503, reason: 'Erreur HTTP 503' });
+    expect((await probe('https://ok.fr/', 'Panier')).ok).toBe(false);
+    expect(await probe('https://ok.fr/', 'Boutique')).toMatchObject({ ok: true, code: 200 });
+  });
+});

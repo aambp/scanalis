@@ -30,17 +30,17 @@ export function layout(title: string, body: H, o: LayoutOpts = {}) {
   const ini = o.user ? o.user.email.slice(0, 2).toUpperCase() : '';
   return html`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · Cyberalis</title><meta name="description" content="Vérifiez la sécurité de votre site web : note de A à F, surveillance continue et correctifs prêts à copier.">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem("sc-theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#15254a">${CSS}
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("sc-theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/email-logo.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Cyberalis"><meta name="theme-color" content="#15254a">${CSS}
 ${o.sitekey ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}</head><body data-auth="${o.user ? '1' : '0'}">
 <header><div class="wrap nav"><a class="brand" href="/">${LOGO}<span>Cyber<b class="acc">alis</b><i>Radar de sécurité</i></span></a>
-<nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/parc', 'Parc', 'parc', 'hide-m', ICON.shield)}${nl('/comparer', 'Comparer', 'comparer', 'hide-m', ICON.radar)}${nl('/ip', 'IP', 'ip', 'hide-m', ICON.code)}${nl('/domaines', 'Domaines', 'domaines', 'hide-m', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}`
+<nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/disponibilite', 'Dispo', 'dispo', '', ICON.bolt)}${nl('/parc', 'Parc', 'parc', 'hide-m', ICON.shield)}${nl('/comparer', 'Comparer', 'comparer', 'hide-m', ICON.radar)}${nl('/ip', 'IP', 'ip', 'hide-m', ICON.code)}${nl('/domaines', 'Domaines', 'domaines', 'hide-m', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}`
   : html`${nl('/fonctionnalites', 'Fonctionnalités', 'fonctions', 'hide-m', ICON.grid)}${nl('/tarifs', 'Tarifs', 'tarifs', '', ICON.coin)}${nl('/aide', 'Aide', 'aide', 'hide-m', ICON.shield)}${nl('/api', 'API', 'api', 'hide-m', ICON.code)}`}</nav>
 <span class="sp"></span>
 <button class="iconbtn" id="theme" type="button" title="Thème clair / sombre" aria-label="Changer de thème"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
 ${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/tarifs"><span class="dot"></span>${o.admin ? '∞ Illimité' : `${o.balance ?? 0} crédit${(o.balance ?? 0) > 1 ? 's' : ''}`}</a>
 <details class="me"><summary title="${o.user.email}"><span class="av">${ini}</span></summary>
 <div class="menu"><div class="who"><span class="av">${ini}</span><div><b>${o.user.email.split('@')[0]}</b><small>${o.user.email}</small></div></div>
-<a href="/compte">${ICON.grid} Mes analyses</a><a href="/compte#surveillance">${ICON.bell} Surveillance</a><a href="/tarifs">${ICON.coin} Crédits et offre Pro</a><a href="/compte#api">${ICON.key} Clés API</a>${o.admin ? html`<a href="/admin">${ICON.crown} Super admin</a>` : ''}
+<a href="/compte">${ICON.grid} Mes analyses</a><a href="/disponibilite">${ICON.bolt} Disponibilité</a><a href="/compte#surveillance">${ICON.bell} Surveillance sécurité</a><a href="/tarifs">${ICON.coin} Crédits et offre Pro</a><a href="/compte#api">${ICON.key} Clés API</a>${o.admin ? html`<a href="/admin">${ICON.crown} Super admin</a>` : ''}
 <form method="post" action="/deconnexion"><button>${ICON.logout} Déconnexion</button></form></div></details>`
     : html`<a class="btn ghost sm hide-m" href="/connexion">Connexion</a><a class="btn sm" href="/connexion">Essai gratuit</a>`}
 </div></header><main><div class="wrap">${body}</div></main>

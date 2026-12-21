@@ -48,7 +48,7 @@ h1{font-size:clamp(30px,4.6vw,52px);line-height:1.05;letter-spacing:-.035em;marg
 .btn.sec{background:var(--sec);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line);font-weight:700}.btn.sec:hover{background:var(--tabs);box-shadow:inset 0 0 0 1px var(--line2)}
 .btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}.btn.ghost{background:transparent;color:var(--mut);box-shadow:none;padding:8px 10px;font-weight:600}.btn.ghost:hover{color:var(--txt)}
 .btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
-input[type=text],input[type=email],input[type=number],select{font:inherit;color:var(--txt);background:var(--inp);padding:12px 14px;border:1px solid var(--line);border-radius:12px;width:100%;outline:none;transition:.15s}
+input[type=text],input[type=email],input[type=number],input[type=url],input:not([type]),select{font:inherit;color:var(--txt);background:var(--inp);padding:12px 14px;border:1px solid var(--line);border-radius:12px;width:100%;outline:none;transition:.15s}
 input::placeholder{color:var(--mut);opacity:.7}input:focus,select:focus{border-color:var(--a);box-shadow:0 0 0 4px rgba(42,212,192,.15)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>input{flex:1;min-width:180px}.mut{color:var(--mut)}.small{font-size:13px}code{font-family:var(--mono);font-size:.92em}
 .hero{position:relative;overflow:hidden;border-radius:26px;padding:clamp(34px,6vw,72px);background:var(--hero);border:1px solid var(--line2);box-shadow:0 0 0 1px rgba(42,212,192,.1),0 30px 80px rgba(0,0,0,.5),0 0 80px rgba(42,212,192,.08) inset;margin-bottom:34px}
@@ -192,4 +192,5 @@ details.shr summary{list-style:none;cursor:pointer}details.shr summary::-webkit-
 .seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:13px;background:var(--tabs);border:1px solid var(--line)}.seg button{font:600 13.5px Inter,system-ui;padding:8px 14px;border:0;border-radius:10px;background:none;color:var(--mut);cursor:pointer}.seg button.on{background:var(--card);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line2)}
 .nis-org{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:14px}.nis-org label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.nis-org input{margin-top:4px;accent-color:var(--a)}
 @media print{.ft,.cta-band{display:none!important}.nis-org input{-webkit-appearance:checkbox}}
+[hidden]{display:none!important}
 </style>`);

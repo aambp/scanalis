@@ -6,6 +6,7 @@ import { sitesTable } from '../core/email';
 import { passiveScan } from '../scan/passive';
 import type { ScanResult } from '../scan/types';
 import { notify } from '../core/notify';
+import { pushUser } from '../core/push';
 import { diffResults } from './diff';
 import { newCertificates, portsSnapshot } from './ct';
 
@@ -73,5 +74,6 @@ async function runOne(env: Env, m: any) {
     body: `${sitesTable([{ host: m.hostname, grade: res.grade, score: res.score, delta: m.last_grade ? `avant : ${m.last_grade}` : undefined }])}<ul style="padding-left:18px;margin:16px 0 0">${alerts.map((a) => `<li style="margin-bottom:6px">${clean(a)}</li>`).join('')}</ul>`,
     button: { label: 'Voir le rapport', url: link },
   }).catch(console.error);
+  await pushUser(env, m.user_id, { title: `⚠️ ${m.hostname} : note ${res.grade}`, body: alerts[0], url: `/scan/${scanId}` }).catch(console.error);
   if (m.webhook_url) await notify(m.webhook_url, { title: `⚠️ Cyberalis — ${m.hostname} : note ${res.grade} (${res.score}/100)`, lines: alerts, link }).catch(console.error);
 }
