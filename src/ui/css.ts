@@ -193,4 +193,12 @@ details.shr summary{list-style:none;cursor:pointer}details.shr summary::-webkit-
 .nis-org{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:14px}.nis-org label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.nis-org input{margin-top:4px;accent-color:var(--a)}
 @media print{.ft,.cta-band{display:none!important}.nis-org input{-webkit-appearance:checkbox}}
 [hidden]{display:none!important}
+/* Mobile : rien ne dépasse de l'écran, pas de zoom automatique d'iOS sur les champs */
+html,body{max-width:100%;overflow-x:clip}
+.hide-m{}
+@media(max-width:720px){.hide-m{display:none!important}.tbl,.card table{max-width:100%}.card td,.card th{white-space:normal!important;word-break:break-word}}
+@media(max-width:640px){.wrap{padding-left:12px;padding-right:12px}.nav{gap:6px;padding:0 8px 0 10px}.brand{margin-right:2px;gap:0}.brand>span{display:none}
+.tabs{min-width:0;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.nl{padding:7px 9px}.sp{min-width:0}
+.pill .pl-w{display:none}.pill{padding:6px 10px}.iconbtn{width:36px;height:36px}.btn.sm{padding:8px 12px}
+input,select,textarea{font-size:16px!important}.card{padding:18px}.hero h1{font-size:34px}}
 </style>`);

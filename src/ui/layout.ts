@@ -37,7 +37,7 @@ ${o.sitekey ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/a
   : html`${nl('/fonctionnalites', 'Fonctionnalités', 'fonctions', 'hide-m', ICON.grid)}${nl('/tarifs', 'Tarifs', 'tarifs', '', ICON.coin)}${nl('/aide', 'Aide', 'aide', 'hide-m', ICON.shield)}${nl('/api', 'API', 'api', 'hide-m', ICON.code)}`}</nav>
 <span class="sp"></span>
 <button class="iconbtn" id="theme" type="button" title="Thème clair / sombre" aria-label="Changer de thème"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
-${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/tarifs"><span class="dot"></span>${o.admin ? '∞ Illimité' : `${o.balance ?? 0} crédit${(o.balance ?? 0) > 1 ? 's' : ''}`}</a>
+${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/tarifs"><span class="dot"></span>${o.admin ? html`∞<span class="pl-w"> Illimité</span>` : html`${o.balance ?? 0}<span class="pl-w"> crédit${(o.balance ?? 0) > 1 ? 's' : ''}</span>`}</a>
 <details class="me"><summary title="${o.user.email}"><span class="av">${ini}</span></summary>
 <div class="menu"><div class="who"><span class="av">${ini}</span><div><b>${o.user.email.split('@')[0]}</b><small>${o.user.email}</small></div></div>
 <a href="/compte">${ICON.grid} Mes analyses</a><a href="/disponibilite">${ICON.bolt} Disponibilité</a><a href="/compte#surveillance">${ICON.bell} Surveillance sécurité</a><a href="/tarifs">${ICON.coin} Crédits et offre Pro</a><a href="/compte#api">${ICON.key} Clés API</a>${o.admin ? html`<a href="/admin">${ICON.crown} Super admin</a>` : ''}
