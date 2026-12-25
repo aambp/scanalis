@@ -45,15 +45,27 @@ const DNSS: Rule[] = [
 
 const zoneOf = (h: string) => { const p = h.split('.'); return p.slice(/\.(co|com|org|gouv|asso)\.[a-z]{2}$/.test(h) ? -3 : -2).join('.'); };
 
-async function domainRdap(zone: string) {
+// Serveurs RDAP directs des registres français (rdap.org redirige parfois mal vers eux)
+const RDAP_DIRECT: Record<string, string> = { fr: 'https://rdap.nic.fr', re: 'https://rdap.nic.fr', pm: 'https://rdap.nic.fr', yt: 'https://rdap.nic.fr', tf: 'https://rdap.nic.fr', wf: 'https://rdap.nic.fr' };
+
+async function domainRdap(zone: string): Promise<{ registrar?: string; created?: string; expires?: string }> {
+  const tld = zone.split('.').pop()!;
+  for (const base of [RDAP_DIRECT[tld], 'https://rdap.org'].filter(Boolean)) {
+    const res = await rdapDomain(`${base}/domain/${zone}`);
+    if (res.registrar || res.created) return res;
+  }
+  return {};
+}
+
+async function rdapDomain(url: string) {
   try {
-    const r = await fetch(`https://rdap.org/domain/${zone}`, { signal: AbortSignal.timeout(8000), headers: { accept: 'application/rdap+json' } });
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: 'application/rdap+json, application/json', 'user-agent': 'Cyberalis/1.0 (+https://cyberalis.amn-conseil.fr/bot)' } });
     if (!r.ok) return {};
     const j: any = await r.json();
     const ev = (a: string) => j.events?.find((e: any) => e.eventAction === a)?.eventDate as string | undefined;
     const reg = (j.entities ?? []).find((e: any) => e.roles?.includes('registrar'));
     const name = reg?.vcardArray?.[1]?.find((v: any) => v[0] === 'fn')?.[3] ?? reg?.publicIds?.[0]?.identifier;
-    return { registrar: name as string | undefined, created: ev('registration'), expires: ev('expiration') };
+    return { registrar: name as string | undefined, created: ev('registration'), expires: ev('expiration') ?? ev('registrar expiration') };
   } catch { return {}; }
 }
 
