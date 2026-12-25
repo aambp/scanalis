@@ -64,6 +64,7 @@ const GROUPS: { k: string; t: string; items: [any, string, string][] }[] = [
     [ICON.share, 'Slack, Teams, Discord', 'Alertes dans vos canaux, en plus des e-mails et du rapport mensuel.'] ] },
   { k: 'Infrastructure et marque', t: 'Toute votre surface exposée', items: [
     [ICON.code, 'Cartographie IP', 'IP, hébergeurs, ports, CVE, sous-domaines et voisins d\'hébergement.'],
+    [ICON.key, 'Mes données ont-elles fuité ?', 'Votre e-mail dans les fuites connues, et test de mot de passe sans qu\'il quitte votre appareil. Gratuit.'],
     [ICON.globe, 'Qui héberge ce site ?', 'Hébergeur, plateforme, CDN, e-mail, DNS et bureau d\'enregistrement de n\'importe quel site. Gratuit.'],
     [ICON.shield, 'Sous-domaines abandonnés', 'CNAME vers un service supprimé qu\'un tiers pourrait réclamer.'],
     [ICON.radar, 'Domaines sosies', 'Variantes de votre nom enregistrées par des tiers, prêtes pour l\'hameçonnage.'] ] },

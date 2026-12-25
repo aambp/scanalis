@@ -53,7 +53,7 @@ r.get('/cgu', (c) => page(c, 'CGU / CGV', cgu));
 r.get('/aide', (c) => page(c, 'Centre d\'aide sécurité web', helpIndex));
 r.get('/aide/:slug', (c) => { const d = DOCS.find((x) => x.slug === c.req.param('slug')); return d ? page(c, d.title, helpPage(d)) : c.notFound(); });
 r.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nDisallow: /compte\nDisallow: /admin\nDisallow: /scan/\nDisallow: /r/\nSitemap: ${c.env.APP_URL}/sitemap.xml\n`));
-r.get('/sitemap.xml', (c) => c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', '/fonctionnalites', '/tarifs', '/hebergeur', '/aide', '/api', '/cgu', '/mentions-legales', '/confidentialite', ...DOCS.map((d) => '/aide/' + d.slug)].map((p) => `<url><loc>${c.env.APP_URL}${p}</loc></url>`).join('')}</urlset>`, 200, { 'content-type': 'application/xml' }));
+r.get('/sitemap.xml', (c) => c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', '/fonctionnalites', '/tarifs', '/hebergeur', '/fuites', '/aide', '/api', '/cgu', '/mentions-legales', '/confidentialite', ...DOCS.map((d) => '/aide/' + d.slug)].map((p) => `<url><loc>${c.env.APP_URL}${p}</loc></url>`).join('')}</urlset>`, 200, { 'content-type': 'application/xml' }));
 r.get('/mentions-legales', (c) => page(c, 'Mentions légales', mentions));
 r.get('/confidentialite', (c) => page(c, 'Confidentialité', confidentialite));
 

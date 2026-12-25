@@ -213,3 +213,25 @@ describe('qui héberge ce site', () => {
     expect(i).toMatchObject({ platform: 'Wix', hosting: 'Wix', mail: 'Zoho Mail', dns: 'Wix' });
   });
 });
+
+import { breachesForEmail, pwnedRange } from '../src/addons/leaks';
+describe('fuites de données', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('sans clé API : indisponible, sans appel réseau', async () => {
+    const f = vi.fn(); vi.stubGlobal('fetch', f);
+    expect(await breachesForEmail({} as any, 'a@b.fr')).toEqual({ ok: false, error: 'no-key' });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it('lit et trie les fuites, 404 = aucune fuite', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => u.includes('vide') ? new Response('', { status: 404 }) : Response.json([
+      { Name: 'Old', Title: 'Old', Domain: 'old.com', BreachDate: '2012-01-01', PwnCount: 10, DataClasses: ['Email addresses'] },
+      { Name: 'Canva', Title: 'Canva', Domain: 'canva.com', BreachDate: '2019-05-24', PwnCount: 137e6, DataClasses: ['Email addresses', 'Passwords'], IsVerified: true }])));
+    const r = await breachesForEmail({ HIBP_API_KEY: 'k' } as any, 'moi@x.fr');
+    expect(r.ok && r.breaches.map((b) => b.name)).toEqual(['Canva', 'Old']);
+    expect(await breachesForEmail({ HIBP_API_KEY: 'k' } as any, 'vide@x.fr')).toEqual({ ok: true, breaches: [] });
+  });
+  it('refuse un préfixe de mot de passe invalide', async () => {
+    expect(await pwnedRange('ZZZ')).toBeNull();
+    expect(await pwnedRange('5BAA61E4')).toBeNull();
+  });
+});

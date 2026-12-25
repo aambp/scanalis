@@ -15,6 +15,7 @@ export type Env = {
   TURNSTILE_SITEKEY?: string;
   TURNSTILE_SECRET?: string;
   CONTACT_EMAIL?: string;
+  HIBP_API_KEY?: string; // Have I Been Pwned (vérification d'e-mail, payant)
   GSB_KEY?: string; // Google Safe Browsing (facultatif)
 };
 
