@@ -13,7 +13,7 @@ npm test && npx tsc --noEmit && npx tsx scripts/check-client.mts
 
 ## Déployer
 Push sur `main` : Workers Builds exécute `npm run deploy:prod` (migrations D1 distantes puis `wrangler deploy`).
-Secrets (`npx wrangler secret put …`) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `TURNSTILE_SECRET`, `GSB_KEY` (Google Safe Browsing, facultatif), `HIBP_API_KEY` (Have I Been Pwned, vérification d'e-mail), `RESEND_API_KEY` (secours e-mail).
+Secrets (`npx wrangler secret put …`) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `TURNSTILE_SECRET`, `GSB_KEY` (Google Safe Browsing, facultatif), `HIBP_API_KEY` (facultatif, Have I Been Pwned à la place de XposedOrNot), `RESEND_API_KEY` (secours e-mail).
 Webhook Stripe : `https://cyberalis.amn-conseil.fr/stripe/webhook` (`checkout.session.completed`, `invoice.paid`).
 
 ## Fonctionnalités

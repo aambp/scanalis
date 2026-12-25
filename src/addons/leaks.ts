@@ -1,8 +1,8 @@
-// Fuites de données (Have I Been Pwned) : e-mail du compte (clé API payante HIBP_API_KEY) et mots de passe (gratuit, k-anonymat).
+// Fuites de données : e-mail du compte via XposedOrNot (gratuit) ou Have I Been Pwned si HIBP_API_KEY est défini ; mots de passe via Pwned Passwords (gratuit, k-anonymat).
 import type { Env } from '../core/lib';
 
 export type Breach = { name: string; title: string; domain: string; date: string; count: number; classes: string[]; verified: boolean; sensitive: boolean };
-export type LeakResult = { ok: true; breaches: Breach[] } | { ok: false; error: 'no-key' | 'bad-key' | 'rate' | 'down' };
+export type LeakResult = { ok: true; breaches: Breach[]; source: string } | { ok: false; error: 'bad-key' | 'rate' | 'down' };
 
 const UA = 'Cyberalis-AMN-CONSEIL';
 
@@ -19,18 +19,38 @@ export const frClass = (c: string) => FR[c] ?? c;
 export const CRITICAL = /Passwords|Credit cards|Bank account|Government issued|Security questions|Auth tokens|Partial credit card/;
 
 export async function breachesForEmail(env: Env, email: string): Promise<LeakResult> {
-  if (!env.HIBP_API_KEY) return { ok: false, error: 'no-key' };
+  return env.HIBP_API_KEY ? hibp(env.HIBP_API_KEY, email) : xposedOrNot(email);
+}
+
+async function hibp(key: string, email: string): Promise<LeakResult> {
   const r = await fetch(`https://haveibeenpwned.com/api/v3/breachedaccount/${encodeURIComponent(email)}?truncateResponse=false`, {
-    headers: { 'hibp-api-key': env.HIBP_API_KEY, 'user-agent': UA }, signal: AbortSignal.timeout(10_000),
+    headers: { 'hibp-api-key': key, 'user-agent': UA }, signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
   if (!r) return { ok: false, error: 'down' };
-  if (r.status === 404) return { ok: true, breaches: [] };
+  if (r.status === 404) return { ok: true, breaches: [], source: 'Have I Been Pwned' };
   if (r.status === 401 || r.status === 403) return { ok: false, error: 'bad-key' };
   if (r.status === 429) return { ok: false, error: 'rate' };
   if (!r.ok) return { ok: false, error: 'down' };
   const list = (await r.json()) as any[];
-  return { ok: true, breaches: list.map((b) => ({ name: b.Name, title: b.Title, domain: b.Domain, date: b.BreachDate, count: b.PwnCount, classes: b.DataClasses ?? [], verified: !!b.IsVerified, sensitive: !!b.IsSensitive }))
+  return { ok: true, source: 'Have I Been Pwned', breaches: list.map((b) => ({ name: b.Name, title: b.Title, domain: b.Domain, date: b.BreachDate, count: b.PwnCount, classes: b.DataClasses ?? [], verified: !!b.IsVerified, sensitive: !!b.IsSensitive }))
     .sort((a, b) => b.date.localeCompare(a.date)) };
+}
+
+/** XposedOrNot : API gratuite sans clé (usage modéré). */
+async function xposedOrNot(email: string): Promise<LeakResult> {
+  const r = await fetch(`https://api.xposedornot.com/v1/breach-analytics?email=${encodeURIComponent(email)}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
+  if (!r) return { ok: false, error: 'down' };
+  if (r.status === 429) return { ok: false, error: 'rate' };
+  if (r.status === 404) return { ok: true, breaches: [], source: 'XposedOrNot' };
+  if (!r.ok) return { ok: false, error: 'down' };
+  const j: any = await r.json().catch(() => ({}));
+  const raw = j?.ExposedBreaches?.breaches_details;
+  const list: any[] = Array.isArray(raw) ? raw : [];
+  return { ok: true, source: 'XposedOrNot', breaches: list.map((b) => ({
+    name: String(b.breach ?? ''), title: String(b.breach ?? ''), domain: String(b.domain ?? ''), date: String(b.xposed_date ?? ''),
+    count: Number(b.xposed_records) || 0, classes: String(b.xposed_data ?? '').split(';').map((x: string) => x.trim()).filter(Boolean),
+    verified: true, sensitive: false,
+  })).sort((a, b) => b.date.localeCompare(a.date)) };
 }
 
 /** Mots de passe : seuls les 5 premiers caractères de l'empreinte SHA-1 transitent (k-anonymat). */

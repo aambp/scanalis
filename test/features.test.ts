@@ -217,10 +217,17 @@ describe('qui héberge ce site', () => {
 import { breachesForEmail, pwnedRange } from '../src/addons/leaks';
 describe('fuites de données', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it('sans clé API : indisponible, sans appel réseau', async () => {
-    const f = vi.fn(); vi.stubGlobal('fetch', f);
-    expect(await breachesForEmail({} as any, 'a@b.fr')).toEqual({ ok: false, error: 'no-key' });
-    expect(f).not.toHaveBeenCalled();
+  it('sans clé HIBP : XposedOrNot (gratuit)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+      expect(u).toContain('api.xposedornot.com/v1/breach-analytics');
+      return Response.json({ ExposedBreaches: { breaches_details: [{ breach: 'Canva', domain: 'canva.com', xposed_date: '2019', xposed_records: 137272116, xposed_data: 'Email addresses;Names;Passwords' }] } });
+    }));
+    const r = await breachesForEmail({} as any, 'a@b.fr');
+    expect(r).toMatchObject({ ok: true, source: 'XposedOrNot', breaches: [{ name: 'Canva', date: '2019', count: 137272116, classes: ['Email addresses', 'Names', 'Passwords'] }] });
+  });
+  it('XposedOrNot sans fuite : liste vide', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ExposedBreaches: null, BreachesSummary: null })));
+    expect(await breachesForEmail({} as any, 'a@b.fr')).toEqual({ ok: true, breaches: [], source: 'XposedOrNot' });
   });
   it('lit et trie les fuites, 404 = aucune fuite', async () => {
     vi.stubGlobal('fetch', vi.fn(async (u: string) => u.includes('vide') ? new Response('', { status: 404 }) : Response.json([
@@ -228,7 +235,7 @@ describe('fuites de données', () => {
       { Name: 'Canva', Title: 'Canva', Domain: 'canva.com', BreachDate: '2019-05-24', PwnCount: 137e6, DataClasses: ['Email addresses', 'Passwords'], IsVerified: true }])));
     const r = await breachesForEmail({ HIBP_API_KEY: 'k' } as any, 'moi@x.fr');
     expect(r.ok && r.breaches.map((b) => b.name)).toEqual(['Canva', 'Old']);
-    expect(await breachesForEmail({ HIBP_API_KEY: 'k' } as any, 'vide@x.fr')).toEqual({ ok: true, breaches: [] });
+    expect(await breachesForEmail({ HIBP_API_KEY: 'k' } as any, 'vide@x.fr')).toEqual({ ok: true, breaches: [], source: 'Have I Been Pwned' });
   });
   it('refuse un préfixe de mot de passe invalide', async () => {
     expect(await pwnedRange('ZZZ')).toBeNull();
