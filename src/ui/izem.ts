@@ -2,35 +2,44 @@
 // Le code navigateur est une vraie fonction TS sérialisée : aucune contrainte d'échappement.
 import { raw } from 'hono/html';
 
-/** Mascotte : visière lumineuse, yeux qui suivent la souris, humeur selon la note (classes m-happy / m-worry / m-think). */
-export const izemSvg = (cls = '') => `<svg class="izem ${cls}" viewBox="0 0 120 140" aria-hidden="true">
-<defs><linearGradient id="izH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22407f"/><stop offset="1" stop-color="#15254a"/></linearGradient>
-<linearGradient id="izV" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1a2e"/><stop offset="1" stop-color="#04101d"/></linearGradient>
-<radialGradient id="izG"><stop offset="0" stop-color="#2ad4c0" stop-opacity=".55"/><stop offset="1" stop-color="#2ad4c0" stop-opacity="0"/></radialGradient></defs>
-<ellipse cx="60" cy="134" rx="30" ry="4" fill="#000" opacity=".25"/>
-<line x1="60" y1="12" x2="60" y2="26" stroke="#2a9fd6" stroke-width="3" stroke-linecap="round"/>
-<circle class="iz-bulb" cx="60" cy="10" r="6" fill="#2ad4c0"/><circle cx="60" cy="10" r="14" fill="url(#izG)" class="iz-halo"/>
-<g class="iz-arm-l"><rect x="6" y="80" width="12" height="28" rx="6" fill="#22407f"/><circle cx="12" cy="110" r="6" fill="#2a9fd6"/></g>
-<g class="iz-arm-r"><rect x="102" y="80" width="12" height="28" rx="6" fill="#22407f"/><circle cx="108" cy="110" r="6" fill="#2a9fd6"/></g>
-<rect x="24" y="76" width="72" height="50" rx="20" fill="url(#izH)" stroke="#2a9fd6" stroke-opacity=".35"/>
-<path d="M60 86l13 5v9c0 8-6 13-13 16-7-3-13-8-13-16v-9z" fill="#0b1a2e" stroke="#2ad4c0" stroke-width="2"/><path class="iz-tick" d="M54 101l4 4 8-9" fill="none" stroke="#2ad4c0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="10" y="38" width="12" height="22" rx="5" fill="#15254a"/><rect x="98" y="38" width="12" height="22" rx="5" fill="#15254a"/>
-<rect x="18" y="24" width="84" height="56" rx="24" fill="url(#izH)" stroke="#2a9fd6" stroke-opacity=".45"/>
-<rect x="28" y="35" width="64" height="34" rx="15" fill="url(#izV)" stroke="#2ad4c0" stroke-opacity=".5"/>
-<rect class="iz-scan" x="30" y="37" width="60" height="3" rx="1.5" fill="#2ad4c0" opacity=".0"/>
-<g class="iz-eyes"><rect class="iz-eye" x="41" y="45" width="10" height="13" rx="5" fill="#2ad4c0"/><rect class="iz-eye" x="69" y="45" width="10" height="13" rx="5" fill="#2ad4c0"/>
-<path class="iz-happy" d="M41 54q5-8 10 0M69 54q5-8 10 0" fill="none" stroke="#2ad4c0" stroke-width="3.2" stroke-linecap="round"/></g>
-<path class="iz-mouth" d="M53 63q7 4 14 0" fill="none" stroke="#2ad4c0" stroke-width="2.4" stroke-linecap="round"/>
-<path class="iz-mouth-w" d="M53 65q7-4 14 0" fill="none" stroke="#ffb347" stroke-width="2.4" stroke-linecap="round"/>
+/** Mascotte Izem : robot blanc brillant, visière noire, yeux lumineux, bouclier Cyberalis ; bonnet pendant les fêtes (classe xmas).
+ *  Classes animées : iz-eyes / iz-eye (regard, clignement), iz-happy, iz-arm-r (coucou), iz-scan (réflexion), iz-hat. */
+let izN = 0;
+export const izemSvg = (cls = '') => {
+  const k = `iz${izN++}`;
+  return `<svg class="izem ${cls}" viewBox="0 0 120 140" aria-hidden="true"><defs>
+<radialGradient id="${k}b" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef2f6"/><stop offset="1" stop-color="#b9c6d3"/></radialGradient>
+<linearGradient id="${k}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2a3b"/><stop offset="1" stop-color="#03070d"/></linearGradient>
+<linearGradient id="${k}t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fe8dc"/><stop offset="1" stop-color="#1c9fa8"/></linearGradient>
+<linearGradient id="${k}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0303c"/><stop offset="1" stop-color="#9c1220"/></linearGradient>
+<filter id="${k}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<ellipse cx="60" cy="134" rx="28" ry="4" fill="#000" opacity=".22"/>
+<g><rect x="22" y="88" width="11" height="24" rx="5.5" fill="url(#${k}b)" transform="rotate(18 27 100)"/><circle cx="24" cy="114" r="6.2" fill="url(#${k}t)"/></g>
+<g class="iz-arm-r"><rect x="87" y="88" width="11" height="24" rx="5.5" fill="url(#${k}b)" transform="rotate(-18 92 100)"/><circle cx="96" cy="114" r="6.2" fill="url(#${k}t)"/></g>
+<ellipse cx="60" cy="106" rx="26" ry="25" fill="url(#${k}b)"/>
+<path d="M60 96l9 3.4v6.2c0 5.6-4 9-9 11-5-2-9-5.4-9-11v-6.2z" fill="none" stroke="url(#${k}t)" stroke-width="2.4" stroke-linejoin="round"/><path d="M56 106l3 3 5.5-6" fill="none" stroke="#1c9fa8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="60" cy="82" rx="14" ry="3.6" fill="url(#${k}t)"/>
+<ellipse cx="60" cy="52" rx="38" ry="34" fill="url(#${k}b)"/>
+<ellipse cx="43" cy="31" rx="11" ry="6" fill="#fff" opacity=".85" transform="rotate(-28 43 31)"/>
+<rect x="29" y="34" width="62" height="38" rx="19" fill="url(#${k}v)" stroke="url(#${k}t)" stroke-width="2.4"/>
+<path d="M36 44c4-6 12-8 22-8" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
+<rect class="iz-scan" x="32" y="37" width="56" height="2.5" rx="1.2" fill="#5ff5ff" opacity="0"/>
+<g class="iz-eyes" filter="url(#${k}g)"><rect class="iz-eye" x="43" y="45" width="9" height="14" rx="4.5" fill="#5ff5ff"/><rect class="iz-eye" x="68" y="45" width="9" height="14" rx="4.5" fill="#5ff5ff"/>
+<path class="iz-happy" d="M43 55q4.5-7 9 0M68 55q4.5-7 9 0" fill="none" stroke="#5ff5ff" stroke-width="3" stroke-linecap="round"/></g>
+<g class="iz-hat"><path d="M23 31C25 8 47-2 71 0c18 2 30 12 36 26-6-3-12-4-18-4C77 20 60 22 45 27z" fill="url(#${k}r)"/>
+<path d="M44 7c9-5 20-7 30-6" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2.2" stroke-linecap="round"/>
+<rect x="19" y="22" width="80" height="13" rx="6.5" fill="#fbfbfd" stroke="#d9dee6" transform="rotate(-8 59 28)"/>
+<circle cx="107" cy="28" r="7" fill="#fbfbfd" stroke="#d9dee6"/></g>
 </svg>`;
+};
 
 const CSS = `
-.izem{display:block;overflow:visible}.izem .iz-happy,.izem .iz-mouth-w{opacity:0}
+.izem{display:block;overflow:visible}.izem .iz-hat{display:none}.izem.xmas .iz-hat{display:inline}.izem .iz-happy,.izem .iz-mouth-w{opacity:0}
 .izem .iz-eyes{transition:transform .25s ease}.izem .iz-eye{transform-box:fill-box;transform-origin:center;animation:izBlink 5s infinite}
 @keyframes izBlink{0%,93%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
 .izem .iz-bulb{animation:izPulse 2.4s ease-in-out infinite}.izem .iz-halo{animation:izPulse 2.4s ease-in-out infinite}
 @keyframes izPulse{50%{opacity:.35}}
-.izem.wave .iz-arm-r{transform-origin:108px 82px;animation:izWave 1.6s ease-in-out 2}
+.izem.wave .iz-arm-r{transform-origin:90px 92px;animation:izWave 1.6s ease-in-out 2}
 @keyframes izWave{25%{transform:rotate(-28deg)}50%{transform:rotate(8deg)}75%{transform:rotate(-22deg)}}
 .izem.m-happy .iz-eye{opacity:0}.izem.m-happy .iz-happy{opacity:1}
 .izem.m-worry .iz-mouth{opacity:0}.izem.m-worry .iz-mouth-w{opacity:1}.izem.m-worry .iz-eye,.izem.m-worry .iz-bulb{fill:#ffb347}
@@ -38,8 +47,8 @@ const CSS = `
 @keyframes izScan{0%{opacity:.8;transform:translateY(0)}100%{opacity:0;transform:translateY(28px)}}
 @keyframes izLook{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
 #izb{position:fixed;right:22px;bottom:22px;z-index:80;width:74px;height:74px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 10px 22px rgba(4,14,30,.45));transition:transform .25s}
-#izb:hover{transform:translateY(-3px) scale(1.04)}#izb .izem{width:74px;height:86px;margin-top:-10px}
-#izb .iz-dot{position:absolute;top:4px;right:6px;width:12px;height:12px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 3px var(--bg);display:none}#izb.has .iz-dot{display:block}
+#izb:hover{transform:translateY(-3px) scale(1.04)}#izb .izem{width:78px;height:91px;margin-top:-14px}
+#izb .iz-dot{position:absolute;top:4px;left:4px;width:12px;height:12px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 3px var(--bg);display:none}#izb.has .iz-dot{display:block}
 #izt{position:fixed;right:104px;bottom:44px;z-index:80;max-width:260px;padding:12px 34px 12px 14px;border-radius:16px 16px 4px 16px;background:linear-gradient(var(--card),var(--card)),var(--bg);border:1px solid var(--line2);color:var(--txt);font-size:14px;line-height:1.4;box-shadow:0 18px 40px var(--shd);cursor:pointer;opacity:0;transform:translateY(8px);transition:.35s;pointer-events:none}
 #izt.on{opacity:1;transform:none;pointer-events:auto}#izt b{color:var(--a)}#izt i{position:absolute;top:6px;right:10px;font-style:normal;color:var(--mut);font-size:16px}
 #izp{position:fixed;right:22px;bottom:22px;z-index:90;width:min(400px,calc(100vw - 24px));height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
@@ -282,17 +291,19 @@ function izemClient() {
     if (panel.classList.contains('on')) return;
     teaser.innerHTML = (scanId && grade
       ? (grade <= 'B' ? 'Belle note <b>' + grade + '</b> ! Je vous montre comment viser le A ?' : 'Note <b>' + grade + '</b> : je vous explique par quoi commencer ?')
-      : 'Bonjour, je suis <b>Izem</b> 👋 Je peux analyser votre site en direct.') + '<i>×</i>';
+      : (fab?.classList.contains('xmas') ? 'Joyeuses fêtes 🎄 Je suis <b>Izem</b>, je peux analyser votre site en direct.' : 'Bonjour, je suis <b>Izem</b> 👋 Je peux analyser votre site en direct.')) + '<i>×</i>';
     teaser.classList.add('on'); btn.classList.add('has');
     fab?.classList.add('wave'); setTimeout(() => fab?.classList.remove('wave'), 3400);
   }, 3500);
 }
 
 export function izemWidget() {
+  const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
+  const fest = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6) ? 'xmas' : '';
   return raw(`<style>${CSS}</style>
-<button id="izb" type="button" aria-label="Discuter avec Izem, l'assistant Cyberalis" data-svg='${izemSvg().replace(/'/g, '&#39;')}'>${izemSvg()}<span class="iz-dot"></span></button>
+<button id="izb" type="button" aria-label="Discuter avec Izem, l'assistant Cyberalis" data-svg='${izemSvg(fest).replace(/'/g, '&#39;')}'>${izemSvg(fest)}<span class="iz-dot"></span></button>
 <div id="izt" role="status"></div>
-<section id="izp" role="dialog" aria-label="Izem, assistant Cyberalis"><div class="izh">${izemSvg()}<div><b>Izem</b><small>Assistant IA · en ligne</small></div><span class="sp"></span>
+<section id="izp" role="dialog" aria-label="Izem, assistant Cyberalis"><div class="izh">${izemSvg(fest)}<div><b>Izem</b><small>Assistant IA · en ligne</small></div><span class="sp"></span>
 <button id="izr" type="button" title="Nouvelle conversation" aria-label="Nouvelle conversation">↺</button><button id="izx" type="button" title="Fermer" aria-label="Fermer">✕</button></div>
 <div class="izm" id="izm" aria-live="polite"></div><div class="izchips" id="izc"></div>
 <div class="izf"><textarea id="izi" rows="1" placeholder="Posez votre question ou un nom de domaine…" aria-label="Votre message"></textarea><button id="izs" type="button" aria-label="Envoyer">➤</button></div>
