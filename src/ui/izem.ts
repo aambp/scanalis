@@ -1,66 +1,46 @@
-// Izem : mascotte robot (SVG original, version cyber) + fenêtre de discussion IA.
+// Izem : mascotte robot 3D (images dans public/izem, modèle original) + fenêtre de discussion IA.
 // Le code navigateur est une vraie fonction TS sérialisée : aucune contrainte d'échappement.
 import { raw } from 'hono/html';
+import { IZ, IZ_EYES } from './izem-3d';
 
-/** Mascotte Izem : robot blanc brillant, visière noire, yeux lumineux, bouclier Cyberalis ; bonnet pendant les fêtes (classe xmas).
- *  Classes animées : iz-eyes / iz-eye (regard, clignement), iz-happy, iz-arm-r (coucou), iz-scan (réflexion), iz-hat. */
-let izN = 0;
-export const izemSvg = (cls = '') => {
-  const k = `iz${izN++}`;
-  return `<svg class="izem ${cls}" viewBox="0 0 120 140" aria-hidden="true"><defs>
-<radialGradient id="${k}b" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef2f6"/><stop offset="1" stop-color="#b9c6d3"/></radialGradient>
-<linearGradient id="${k}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2a3b"/><stop offset="1" stop-color="#03070d"/></linearGradient>
-<linearGradient id="${k}t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fe8dc"/><stop offset="1" stop-color="#1c9fa8"/></linearGradient>
-<linearGradient id="${k}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0303c"/><stop offset="1" stop-color="#9c1220"/></linearGradient>
-<filter id="${k}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-<ellipse cx="60" cy="134" rx="28" ry="4" fill="#000" opacity=".22"/>
-<g><rect x="22" y="88" width="11" height="24" rx="5.5" fill="url(#${k}b)" transform="rotate(18 27 100)"/><circle cx="24" cy="114" r="6.2" fill="url(#${k}t)"/></g>
-<g class="iz-arm-r"><rect x="87" y="88" width="11" height="24" rx="5.5" fill="url(#${k}b)" transform="rotate(-18 92 100)"/><circle cx="96" cy="114" r="6.2" fill="url(#${k}t)"/></g>
-<ellipse cx="60" cy="106" rx="26" ry="25" fill="url(#${k}b)"/>
-<path d="M60 96l9 3.4v6.2c0 5.6-4 9-9 11-5-2-9-5.4-9-11v-6.2z" fill="none" stroke="url(#${k}t)" stroke-width="2.4" stroke-linejoin="round"/><path d="M56 106l3 3 5.5-6" fill="none" stroke="#1c9fa8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-<ellipse cx="60" cy="82" rx="14" ry="3.6" fill="url(#${k}t)"/>
-<ellipse cx="60" cy="52" rx="38" ry="34" fill="url(#${k}b)"/>
-<ellipse cx="43" cy="31" rx="11" ry="6" fill="#fff" opacity=".85" transform="rotate(-28 43 31)"/>
-<rect x="29" y="34" width="62" height="38" rx="19" fill="url(#${k}v)" stroke="url(#${k}t)" stroke-width="2.4"/>
-<path d="M36 44c4-6 12-8 22-8" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
-<rect class="iz-scan" x="32" y="37" width="56" height="2.5" rx="1.2" fill="#5ff5ff" opacity="0"/>
-<g class="iz-eyes" filter="url(#${k}g)"><rect class="iz-eye" x="43" y="45" width="9" height="14" rx="4.5" fill="#5ff5ff"/><rect class="iz-eye" x="68" y="45" width="9" height="14" rx="4.5" fill="#5ff5ff"/>
-<path class="iz-happy" d="M43 55q4.5-7 9 0M68 55q4.5-7 9 0" fill="none" stroke="#5ff5ff" stroke-width="3" stroke-linecap="round"/></g>
-<g class="iz-hat"><path d="M23 31C25 8 47-2 71 0c18 2 30 12 36 26-6-3-12-4-18-4C77 20 60 22 45 27z" fill="url(#${k}r)"/>
-<path d="M44 7c9-5 20-7 30-6" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2.2" stroke-linecap="round"/>
-<rect x="19" y="22" width="80" height="13" rx="6.5" fill="#fbfbfd" stroke="#d9dee6" transform="rotate(-8 59 28)"/>
-<circle cx="107" cy="28" r="7" fill="#fbfbfd" stroke="#d9dee6"/></g>
-</svg>`;
+/** Mascotte Izem en 3D : couches pré-calculées sous Blender (corps, bras, tête en 27 orientations) + yeux vectoriels animés.
+ *  Classes : xmas (bonnet), m-happy / m-worry / m-think (humeur), wave (coucou). La tête s'oriente via --c (0-8) et --r (0-2). */
+const eye = (i: number) => {
+  const e = IZ_EYES[13].slice(i * 4, i * 4 + 4);
+  return `<g class="iz-p" transform="translate(${e[0]} ${e[1]}) scale(${e[2]} ${e[3]})"><g class="iz-eye"><rect x="-.098" y="-.165" width=".196" height=".33" rx=".094"/></g><path class="iz-happy" d="M-.125 .06Q0 -.17 .125 .06"/></g>`;
 };
+export const izemSvg = (cls = '') => `<span class="izem ${cls}" aria-hidden="true"><i class="iz-b"></i><i class="iz-h"></i><i class="iz-a"></i><svg class="iz-e" viewBox="0 0 ${IZ.w} ${IZ.h}">${eye(0)}${eye(1)}</svg></span>`;
 
 const CSS = `
-.izem{display:block;overflow:visible}.izem .iz-hat{display:none}.izem.xmas .iz-hat{display:inline}.izem .iz-happy,.izem .iz-mouth-w{opacity:0}
-.izem .iz-eyes{transition:transform .25s ease}.izem .iz-eye{transform-box:fill-box;transform-origin:center;animation:izBlink 5s infinite}
-@keyframes izBlink{0%,93%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.izem .iz-bulb{animation:izPulse 2.4s ease-in-out infinite}.izem .iz-halo{animation:izPulse 2.4s ease-in-out infinite}
-@keyframes izPulse{50%{opacity:.35}}
-.izem.wave .iz-arm-r{transform-origin:90px 92px;animation:izWave 1.6s ease-in-out 2}
-@keyframes izWave{25%{transform:rotate(-28deg)}50%{transform:rotate(8deg)}75%{transform:rotate(-22deg)}}
+.izem{--c:4;--r:1;display:block;position:relative;aspect-ratio:${IZ.w}/${IZ.h};flex:none}
+.izem i{position:absolute;display:block;background-repeat:no-repeat}.izem svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.iz-b{${IZ.body};background-image:url(/izem/corps-2.webp);background-size:100% 100%}
+.iz-a{${IZ.arm};background-image:url(/izem/bras-2.webp);background-size:600% 100%;background-position:0 0}
+.iz-h{${IZ.head};background-image:url(/izem/tete-1.webp);background-size:900% 300%;background-position:calc(var(--c)*12.5%) calc(var(--r)*50%)}
+.izem.xmas .iz-h{background-image:url(/izem/tete-noel-1.webp)}
+.iz-e{filter:drop-shadow(0 0 2px rgba(39,226,245,.9))}.iz-eye{fill:#5cf0ff;transform-origin:0 0;animation:izBlink 5.2s infinite}
+.iz-happy{fill:none;stroke:#5cf0ff;stroke-width:.075;stroke-linecap:round;opacity:0}
+@keyframes izBlink{0%,94%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.08)}}
+.izem.wave .iz-a{animation:izWave 2.6s step-end 1}
+@keyframes izWave{0.0%{background-position:0% 0}4.82%{background-position:20% 0}8.43%{background-position:40% 0}12.05%{background-position:60% 0}15.66%{background-position:80% 0}20.48%{background-position:100% 0}28.92%{background-position:80% 0}33.73%{background-position:60% 0}40.96%{background-position:80% 0}45.78%{background-position:100% 0}54.22%{background-position:80% 0}59.04%{background-position:60% 0}66.27%{background-position:80% 0}71.08%{background-position:100% 0}79.52%{background-position:80% 0}84.34%{background-position:60% 0}87.95%{background-position:40% 0}91.57%{background-position:20% 0}95.18%{background-position:0% 0}100%{background-position:0 0}}
 .izem.m-happy .iz-eye{opacity:0}.izem.m-happy .iz-happy{opacity:1}
-.izem.m-worry .iz-mouth{opacity:0}.izem.m-worry .iz-mouth-w{opacity:1}.izem.m-worry .iz-eye,.izem.m-worry .iz-bulb{fill:#ffb347}
-.izem.m-think .iz-scan{animation:izScan 1.1s ease-in-out infinite}.izem.m-think .iz-eyes{animation:izLook 1.4s ease-in-out infinite}
-@keyframes izScan{0%{opacity:.8;transform:translateY(0)}100%{opacity:0;transform:translateY(28px)}}
-@keyframes izLook{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
-#izb{position:fixed;right:22px;bottom:22px;z-index:80;width:74px;height:74px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 10px 22px rgba(4,14,30,.45));transition:transform .25s}
-#izb:hover{transform:translateY(-3px) scale(1.04)}#izb .izem{width:78px;height:91px;margin-top:-14px}
-#izb .iz-dot{position:absolute;top:4px;left:4px;width:12px;height:12px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 3px var(--bg);display:none}#izb.has .iz-dot{display:block}
-#izt{position:fixed;right:104px;bottom:44px;z-index:80;max-width:260px;padding:12px 34px 12px 14px;border-radius:16px 16px 4px 16px;background:linear-gradient(var(--card),var(--card)),var(--bg);border:1px solid var(--line2);color:var(--txt);font-size:14px;line-height:1.4;box-shadow:0 18px 40px var(--shd);cursor:pointer;opacity:0;transform:translateY(8px);transition:.35s;pointer-events:none}
+.izem.m-worry .iz-eye{fill:#ffc061}.izem.m-worry .iz-eye rect{transform:scaleY(.72)}.izem.m-worry .iz-e{filter:drop-shadow(0 0 2px rgba(255,170,60,.9))}
+.izem.m-think .iz-eye{animation:izThink .9s ease-in-out infinite alternate}@keyframes izThink{to{transform:scaleY(.45)}}
+#izb{position:fixed;right:22px;bottom:22px;z-index:80;width:80px;height:107px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 10px 22px rgba(4,14,30,.45));transition:transform .25s}
+#izb:hover{transform:translateY(-3px) scale(1.04)}#izb .izem{width:80px;position:absolute;right:0;bottom:0;animation:izFloat 4s ease-in-out infinite}@keyframes izFloat{50%{transform:translateY(-4px)}}#izb:before{content:"";position:absolute;left:8px;right:26px;bottom:-9px;height:12px;border-radius:50%;background:radial-gradient(closest-side,rgba(42,212,192,.55),transparent)}
+#izb .iz-dot{position:absolute;top:2px;left:4px;width:12px;height:12px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 3px var(--bg);display:none}#izb.has .iz-dot{display:block}
+#izt{position:fixed;right:118px;bottom:44px;z-index:80;max-width:260px;padding:12px 34px 12px 14px;border-radius:16px 16px 4px 16px;background:linear-gradient(var(--card),var(--card)),var(--bg);border:1px solid var(--line2);color:var(--txt);font-size:14px;line-height:1.4;box-shadow:0 18px 40px var(--shd);cursor:pointer;opacity:0;transform:translateY(8px);transition:.35s;pointer-events:none}
 #izt.on{opacity:1;transform:none;pointer-events:auto}#izt b{color:var(--a)}#izt i{position:absolute;top:6px;right:10px;font-style:normal;color:var(--mut);font-size:16px}
 #izp{position:fixed;right:22px;bottom:22px;z-index:90;width:min(400px,calc(100vw - 24px));height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
 background:linear-gradient(var(--card),var(--card)),var(--bg);border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(42,212,192,.08);transform-origin:bottom right;transform:scale(.6) translateY(30px);opacity:0;pointer-events:none;transition:.28s cubic-bezier(.2,.9,.3,1.2)}
 #izp.on{transform:none;opacity:1;pointer-events:auto}
 .izh{display:flex;gap:12px;align-items:center;padding:14px 16px;background:linear-gradient(135deg,#15254a,#0d2b3e 60%,#0b3b44);color:#fff;position:relative}
-.izh .izem{width:48px;height:56px;margin:-6px 0 -8px}.izh b{display:block;font-size:16px}.izh small{display:flex;align-items:center;gap:6px;color:#a9d8de;font-size:12px}
+.izh .izem{width:50px;margin:-8px 0 -6px}.izh b{display:block;font-size:16px}.izh small{display:flex;align-items:center;gap:6px;color:#a9d8de;font-size:12px}
 .izh small:before{content:"";width:7px;height:7px;border-radius:50%;background:#2ad4c0;box-shadow:0 0 8px #2ad4c0}
 .izh .sp{flex:1}.izh button{background:rgba(255,255,255,.08);border:0;color:#fff;width:34px;height:34px;border-radius:11px;cursor:pointer;font-size:16px}.izh button:hover{background:rgba(255,255,255,.16)}
 .izm{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
 .izr{display:flex;gap:8px;align-items:flex-end;max-width:92%}.izr.me{align-self:flex-end;flex-direction:row-reverse}
-.izr .av{width:28px;height:28px;flex:none;border-radius:9px;background:#15254a;display:grid;place-items:center;overflow:hidden}.izr .av .izem{width:30px;height:35px;margin-top:6px}
+.izr .av{width:28px;height:28px;flex:none;border-radius:9px;background:#15254a;display:grid;place-items:center;overflow:hidden}.izr .av .izem{width:33px;margin:-3px 0 0 1px;align-self:start}
 .izbub{padding:10px 13px;border-radius:16px 16px 16px 5px;background:var(--card2);border:1px solid var(--line);font-size:14.2px;line-height:1.5;color:var(--txt);word-break:break-word}
 .izbub p{margin:0 0 6px}.izbub p:last-child{margin:0}.izbub ul{margin:4px 0;padding-left:18px}.izbub pre{white-space:pre-wrap;font-size:12px;margin:6px 0;max-height:220px;overflow:auto}.izbub .aibox{background:none;border:0;padding:0;margin:0}
 .izr.me .izbub{border-radius:16px 16px 5px 16px;background:linear-gradient(135deg,#2ad4c0,#2a9fd6);color:#04121c;border:0;font-weight:500}
@@ -78,9 +58,9 @@ background:linear-gradient(var(--card),var(--card)),var(--bg);border:1px solid v
 .izn{padding:0 14px 10px;font-size:11px;color:var(--mut);text-align:center}
 .izform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.izform input,.izform textarea{padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:13.5px Inter,system-ui}
 .izform button{align-self:flex-start;padding:8px 14px;border-radius:10px;border:0;background:var(--a);color:#04121c;font-weight:700;cursor:pointer}
-@media(max-width:600px){#izp{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}#izb{right:14px;bottom:14px}#izt{right:92px;bottom:34px}}
+@media(max-width:600px){#izp{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}#izb{right:14px;bottom:14px}#izt{right:106px;bottom:34px}}
 @media print{#izb,#izp,#izt{display:none!important}}
-@media(prefers-reduced-motion:reduce){.izem *{animation:none!important}}`;
+@media(prefers-reduced-motion:reduce){.izem,.izem *{animation:none!important}}`;
 
 /* Code navigateur. Utilise les fonctions globales du script principal : md(), streamScan(), toast(). */
 function izemClient() {
@@ -113,23 +93,43 @@ function izemClient() {
   const baseMood = () => mood(grade === 'A' || grade === 'B' ? 'happy' : grade === 'E' || grade === 'F' ? 'worry' : '');
   baseMood();
 
-  // Les yeux suivent la souris
-  let raf = 0;
+  // La tête 3D tourne vers la souris (27 orientations) ; au repos elle regarde autour, et balaie quand Izem réfléchit
+  const EYES = JSON.parse(btn.dataset.eyes);
+  const still = G.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const heads = [fab, head].filter(Boolean).map((el: any) => ({ el, c: 4, r: 1, tc: 4, tr: 1, k: '' }));
+  let run = 0, lastMove = 0;
+  const step = () => {
+    run = 0;
+    let more = false;
+    for (const h of heads) {
+      h.c += (h.tc - h.c) * 0.16; h.r += (h.tr - h.r) * 0.16;
+      if (Math.abs(h.tc - h.c) + Math.abs(h.tr - h.r) > 0.05) more = true;
+      const c = Math.round(h.c), r = Math.round(h.r), k = c + ',' + r;
+      if (k === h.k) continue;
+      h.k = k;
+      h.el.style.setProperty('--c', c); h.el.style.setProperty('--r', r);
+      const e = EYES[r * 9 + c];
+      h.el.querySelectorAll('.iz-p').forEach((p: any, i: number) => p.setAttribute('transform', 'translate(' + e[i * 4] + ' ' + e[i * 4 + 1] + ') scale(' + e[i * 4 + 2] + ' ' + e[i * 4 + 3] + ')'));
+    }
+    if (more) run = requestAnimationFrame(step);
+  };
+  const aim = (h: any, c: number, r: number) => { h.tc = Math.max(0, Math.min(8, c)); h.tr = Math.max(0, Math.min(2, r)); if (!run) run = requestAnimationFrame(step); };
   addEventListener('pointermove', (e) => {
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0;
-      [fab, head].forEach((svg) => {
-        const g = svg?.querySelector('.iz-eyes') as any | null;
-        if (!g || svg!.classList.contains('m-think')) return;
-        const r = svg!.getBoundingClientRect();
-        if (!r.width) return;
-        const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.36);
-        const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 260);
-        g.style.transform = 'translate(' + (dx / d * 4 * k).toFixed(1) + 'px,' + (dy / d * 3 * k).toFixed(1) + 'px)';
-      });
-    });
+    lastMove = Date.now();
+    for (const h of heads) {
+      if (h.el.classList.contains('m-think')) continue;
+      const b = h.el.getBoundingClientRect();
+      if (b.width) aim(h, 4 + (e.clientX - (b.left + b.width * 0.46)) / 70, 1 + (e.clientY - (b.top + b.height * 0.42)) / 170);
+    }
   }, { passive: true });
+  if (!still) G.setInterval(() => {
+    const t = Date.now();
+    for (const h of heads) {
+      if (h.el.classList.contains('m-think')) aim(h, 4 + 3 * Math.sin(t / 420), 0.6);
+      else if (t - lastMove > 5000 && Math.random() < 0.08) aim(h, Math.random() < 0.4 ? 4 : Math.random() * 8, Math.random() < 0.6 ? 1 : Math.random() * 2);
+    }
+  }, 260);
+  btn.addEventListener('pointerenter', () => { fab.classList.add('wave'); setTimeout(() => fab.classList.remove('wave'), 2600); });
 
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
   const avatar = () => '<span class="av">' + (btn.dataset.svg || '') + '</span>';
@@ -293,7 +293,7 @@ function izemClient() {
       ? (grade <= 'B' ? 'Belle note <b>' + grade + '</b> ! Je vous montre comment viser le A ?' : 'Note <b>' + grade + '</b> : je vous explique par quoi commencer ?')
       : (fab?.classList.contains('xmas') ? 'Joyeuses fêtes 🎄 Je suis <b>Izem</b>, je peux analyser votre site en direct.' : 'Bonjour, je suis <b>Izem</b> 👋 Je peux analyser votre site en direct.')) + '<i>×</i>';
     teaser.classList.add('on'); btn.classList.add('has');
-    fab?.classList.add('wave'); setTimeout(() => fab?.classList.remove('wave'), 3400);
+    fab?.classList.add('wave'); setTimeout(() => fab?.classList.remove('wave'), 2600);
   }, 3500);
 }
 
@@ -301,7 +301,7 @@ export function izemWidget() {
   const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
   const fest = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6) ? 'xmas' : '';
   return raw(`<style>${CSS}</style>
-<button id="izb" type="button" aria-label="Discuter avec Izem, l'assistant Cyberalis" data-svg='${izemSvg(fest).replace(/'/g, '&#39;')}'>${izemSvg(fest)}<span class="iz-dot"></span></button>
+<button id="izb" type="button" aria-label="Discuter avec Izem, l'assistant Cyberalis" data-eyes='${JSON.stringify(IZ_EYES)}' data-svg='${izemSvg(fest).replace(/'/g, '&#39;')}'>${izemSvg(fest)}<span class="iz-dot"></span></button>
 <div id="izt" role="status"></div>
 <section id="izp" role="dialog" aria-label="Izem, assistant Cyberalis"><div class="izh">${izemSvg(fest)}<div><b>Izem</b><small>Assistant IA · en ligne</small></div><span class="sp"></span>
 <button id="izr" type="button" title="Nouvelle conversation" aria-label="Nouvelle conversation">↺</button><button id="izx" type="button" title="Fermer" aria-label="Fermer">✕</button></div>

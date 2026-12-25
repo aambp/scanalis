@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "scanalis",
   "main": "src/index.ts",
+  "assets": { "directory": "./public" },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "cyberalis.amn-conseil.fr", "custom_domain": true }, { "pattern": "scanalis.amn-conseil.fr", "custom_domain": true }],

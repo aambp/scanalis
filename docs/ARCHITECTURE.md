@@ -42,6 +42,8 @@ Tables : `users` (plan Pro, marque), `sessions`, `magic_links`, `credit_ledger` 
 
 Actions renvoyées par l'IA en fin de réponse : `[[scan:domaine]]`, `[[go:/chemin|Libellé]]`, `[[contact]]` (rendues en boutons). Ordre : `addons/izem-faq.ts` (`freeAnswer`) répond d'abord sans IA (FAQ, guides avec configuration par serveur, lecture du rapport) ; sinon IA Cloudflare (modèle `AI_MODEL` = Gemma 4 26B, ~0,04 centime par réponse), gratuite dans la limite `IZEM_AI_DAILY` (5 sans compte, 20 compte, 300 Pro/admin), compteur `@izem` dans `anon_scans`, rendu si l'IA échoue. `[[ai]]` sous une réponse sans IA demande une réponse rédigée par l'IA. Formats de réponse Workers AI : utiliser `aiText()` / `aiDelta()` (core/lib) et `AI_OPTS` (raisonnement désactivé).  Le contexte d'un rapport n'est envoyé que s'il appartient à l'utilisateur.
 
+Mascotte 3D : modèle Blender procédural dans `tools/izem3d/` (`izem.py` rend les couches, `pack.py` assemble), images dans `public/izem/` (cache immuable : changer le numéro du fichier à chaque modification), géométrie générée dans `ui/izem-3d.ts`. Bonnet automatique du 1er décembre au 6 janvier.
+
 ## Pièges connus
 
 - `ui/client.ts` est du JS dans un gabarit TS : pas de barre oblique inverse, pas d'accent grave, pas de `${`. Vérifier avec `npx tsx scripts/check-client.mts`.
