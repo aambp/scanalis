@@ -64,6 +64,7 @@ const GROUPS: { k: string; t: string; items: [any, string, string][] }[] = [
     [ICON.share, 'Slack, Teams, Discord', 'Alertes dans vos canaux, en plus des e-mails et du rapport mensuel.'] ] },
   { k: 'Infrastructure et marque', t: 'Toute votre surface exposée', items: [
     [ICON.code, 'Cartographie IP', 'IP, hébergeurs, ports, CVE, sous-domaines et voisins d\'hébergement.'],
+    [ICON.globe, 'Qui héberge ce site ?', 'Hébergeur, plateforme, CDN, e-mail, DNS et bureau d\'enregistrement de n\'importe quel site. Gratuit.'],
     [ICON.shield, 'Sous-domaines abandonnés', 'CNAME vers un service supprimé qu\'un tiers pourrait réclamer.'],
     [ICON.radar, 'Domaines sosies', 'Variantes de votre nom enregistrées par des tiers, prêtes pour l\'hameçonnage.'] ] },
   { k: 'Corriger et prouver', t: 'Du constat à l\'action', items: [
@@ -121,5 +122,5 @@ ${step('1', 'Analysez', 'Saisissez votre adresse : 60 contrôles passifs en quel
 ${step('2', 'Corrigez', 'Chaque point vient avec la ligne de configuration à coller et une explication par l\'IA.')}
 ${step('3', 'Surveillez', 'Cyberalis contrôle votre site en continu et vous alerte par e-mail, Slack ou Teams.')}</div></section>
 <section class="cta-band"><div><h2>Toutes les fonctionnalités</h2><p class="mut">Cartographie IP, domaines sosies, sous-domaines abandonnés, checklist NIS2, API…</p></div>
-<div class="row"><a class="btn sec" href="/fonctionnalites">Voir les fonctionnalités</a><a class="btn" href="/tarifs">Voir les tarifs</a></div></section>`;
+<div class="row"><a class="btn sec" href="/hebergeur">Qui héberge ce site ?</a><a class="btn sec" href="/fonctionnalites">Voir les fonctionnalités</a><a class="btn" href="/tarifs">Voir les tarifs</a></div></section>`;
 }

@@ -47,7 +47,7 @@ function reverseName(ip: string) {
   return groups.map((g) => g.padStart(4, '0')).join('').split('').reverse().join('.') + '.ip6.arpa';
 }
 
-async function rdap(ip: string): Promise<Partial<IpInfo>> {
+export async function rdap(ip: string): Promise<Partial<IpInfo>> {
   try {
     const r = await fetch(`https://rdap.org/ip/${ip}`, { signal: T(9000), headers: { accept: 'application/rdap+json', 'user-agent': UA } });
     if (!r.ok) return {};

@@ -180,3 +180,36 @@ describe('disponibilité', () => {
     expect(await probe('https://ok.fr/', 'Boutique')).toMatchObject({ ok: true, code: 200 });
   });
 });
+
+import { whoHosts } from '../src/addons/hostinfo';
+describe('qui héberge ce site', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const setup = (o: { a: string; cname?: string; org: string; mx: string; ns: string; headers?: Record<string, string> }) => vi.stubGlobal('fetch', vi.fn(async (u: string) => {
+    const url = new URL(u);
+    if (url.hostname === 'cloudflare-dns.com') {
+      const t = url.searchParams.get('type');
+      const A: Record<string, any[]> = { A: [...(o.cname ? [{ type: 5, data: o.cname + '.' }] : []), { type: 1, data: o.a }], CNAME: o.cname ? [{ type: 5, data: o.cname + '.' }] : [], MX: [{ type: 15, data: '10 ' + o.mx + '.' }], NS: [{ type: 2, data: o.ns + '.' }] };
+      return Response.json({ Status: 0, Answer: A[t!] ?? [] });
+    }
+    if (url.pathname.startsWith('/ip/')) return Response.json({ country: 'FR', name: o.org, entities: [] });
+    if (url.pathname.startsWith('/domain/')) return Response.json({ events: [{ eventAction: 'registration', eventDate: '2019-03-01T00:00:00Z' }, { eventAction: 'expiration', eventDate: '2027-03-01T00:00:00Z' }], entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'OVH SAS']]] }] });
+    return new Response('ok', { headers: o.headers ?? {} });
+  }));
+  it('site OVH avec Google Workspace', async () => {
+    setup({ a: '51.91.1.1', org: 'OVH SAS', mx: 'aspmx.l.google.com', ns: 'dns200.anycast.me' });
+    const i = await whoHosts('www.boutique.fr');
+    expect(i).toMatchObject({ zone: 'boutique.fr', hosting: 'OVHcloud', mail: 'Google Workspace', dns: 'OVHcloud', registrar: 'OVH SAS', cdn: undefined });
+  });
+  it('site derrière Cloudflare : hébergeur masqué', async () => {
+    setup({ a: '104.21.1.1', org: 'CLOUDFLARENET', mx: 'mx1.mail.ovh.net', ns: 'ada.ns.cloudflare.com', headers: { 'cf-ray': 'x', server: 'cloudflare' } });
+    const i = await whoHosts('exemple.fr');
+    expect(i.cdn).toBe('Cloudflare');
+    expect(i.hosting).toBeUndefined();
+    expect(i.mail).toBe('OVHcloud');
+  });
+  it('site Wix', async () => {
+    setup({ a: '185.230.63.1', cname: 'cdn1.wixdns.net', org: 'Wix.com Ltd.', mx: 'mx.zoho.eu', ns: 'ns1.wixdns.net' });
+    const i = await whoHosts('www.atelier.fr');
+    expect(i).toMatchObject({ platform: 'Wix', hosting: 'Wix', mail: 'Zoho Mail', dns: 'Wix' });
+  });
+});

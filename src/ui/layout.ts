@@ -13,7 +13,7 @@ const footer = () => html`<footer class="ft"><div class="wrap">
 <div class="ft-grid"><div class="ft-brand"><a class="brand" href="/">${LOGO}<span>Cyber<b class="acc">alis</b><i>Radar de sécurité</i></span></a>
 <p>Audit de sécurité web en continu pour les TPE, PME, agences et collectivités. Analyses passives, sans intrusion.</p>
 <span class="ft-status"><span class="dotlive"></span>Tous les services fonctionnent</span></div>
-<div><h4>Produit</h4><a href="/fonctionnalites">Fonctionnalités</a><a href="/tarifs">Tarifs</a><a href="/tarifs#pro">Offre Pro</a><a href="/api">API</a></div>
+<div><h4>Produit</h4><a href="/fonctionnalites">Fonctionnalités</a><a href="/tarifs">Tarifs</a><a href="/tarifs#pro">Offre Pro</a><a href="/hebergeur">Qui héberge ce site ?</a><a href="/api">API</a></div>
 <div><h4>Ressources</h4><a href="/aide">Centre d'aide</a><a href="/aide/content-security-policy">Guide CSP</a><a href="/aide/dmarc">Guide DMARC</a><a href="/bot">Notre robot</a></div>
 <div><h4>Légal</h4><a href="/cgu">CGU / CGV</a><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/mentions-legales">Contact</a></div></div>
 <div class="ft-bot"><span>© ${new Date().getFullYear()} AMN CONSEIL · Cyberalis</span><span class="sp"></span><span>Hébergé en Europe sur Cloudflare · Fait en France</span></div></div></footer>`;
@@ -34,7 +34,7 @@ export function layout(title: string, body: H, o: LayoutOpts = {}) {
 ${o.sitekey ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}</head><body data-auth="${o.user ? '1' : '0'}">
 <header><div class="wrap nav"><a class="brand" href="/">${LOGO}<span>Cyber<b class="acc">alis</b><i>Radar de sécurité</i></span></a>
 <nav class="tabs">${o.user ? html`${nl('/compte', 'Analyses', 'compte', '', ICON.grid)}${nl('/disponibilite', 'Dispo', 'dispo', '', ICON.bolt)}${nl('/parc', 'Parc', 'parc', 'hide-m', ICON.shield)}${nl('/comparer', 'Comparer', 'comparer', 'hide-m', ICON.radar)}${nl('/ip', 'IP', 'ip', 'hide-m', ICON.code)}${nl('/domaines', 'Domaines', 'domaines', 'hide-m', ICON.globe)}${o.admin ? nl('/admin', 'Admin', 'admin', '', ICON.crown) : ''}`
-  : html`${nl('/fonctionnalites', 'Fonctionnalités', 'fonctions', 'hide-m', ICON.grid)}${nl('/tarifs', 'Tarifs', 'tarifs', '', ICON.coin)}${nl('/aide', 'Aide', 'aide', 'hide-m', ICON.shield)}${nl('/api', 'API', 'api', 'hide-m', ICON.code)}`}</nav>
+  : html`${nl('/fonctionnalites', 'Fonctionnalités', 'fonctions', 'hide-m', ICON.grid)}${nl('/tarifs', 'Tarifs', 'tarifs', '', ICON.coin)}${nl('/hebergeur', 'Hébergeur', 'hebergeur', 'hide-m', ICON.globe)}${nl('/aide', 'Aide', 'aide', 'hide-m', ICON.shield)}${nl('/api', 'API', 'api', 'hide-m', ICON.code)}`}</nav>
 <span class="sp"></span>
 <button class="iconbtn" id="theme" type="button" title="Thème clair / sombre" aria-label="Changer de thème"><span class="i-sun">${ICON.sun}</span><span class="i-moon">${ICON.moon}</span></button>
 ${o.user ? html`<a class="pill ${o.admin ? 'adm' : ''}" href="/tarifs"><span class="dot"></span>${o.admin ? html`∞<span class="pl-w"> Illimité</span>` : html`${o.balance ?? 0}<span class="pl-w"> crédit${(o.balance ?? 0) > 1 ? 's' : ''}</span>`}</a>
